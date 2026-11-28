@@ -88,6 +88,10 @@ func ParseAuditID(repr string) (AuditID, error) {
 	return AuditID(inner), nil
 }
 
+func (id AuditID) IsValid() bool {
+	return id != 0
+}
+
 func (id AuditID) String() string {
 	return fmt.Sprintf("%016x", int64(id))
 }
@@ -312,9 +316,11 @@ func NewAuditedBackend(backend Backend) Backend {
 // This is considered fine since the purpose of auditing is to record end user intent, not
 // to be a 100% accurate reflection of performed actions. When in doubt, the audit records
 // should be examined together with the application logs.
-func (audited *auditedBackend) appendNewAuditRecord(ctx context.Context, record *AuditRecord) (err error) {
+func (audited *auditedBackend) appendNewAuditRecord(
+	ctx context.Context, record *AuditRecord,
+) (id AuditID, err error) {
 	if config.Audit.Collect {
-		id := GenerateAuditID()
+		id = GenerateAuditID()
 		record.Id = proto.Int64(int64(id))
 		record.Timestamp = timestamppb.Now()
 		record.Principal = GetPrincipal(ctx)
@@ -399,22 +405,31 @@ func notifyAudit(ctx context.Context, id AuditID) {
 func (audited *auditedBackend) CommitManifest(
 	ctx context.Context, site names.Site, manifest *Manifest, opts ModifyManifestOptions,
 ) error {
-	if err := audited.appendNewAuditRecord(ctx, &AuditRecord{
+	id, err := audited.appendNewAuditRecord(ctx, &AuditRecord{
 		Event:    AuditEvent_CommitManifest.Enum(),
 		Domain:   proto.String(site.Domain.String()),
 		Project:  proto.String(site.Project.String()),
 		Manifest: manifest,
-	}); err != nil {
+	})
+	if err != nil {
 		return err
 	}
 
-	return audited.Backend.CommitManifest(ctx, site, manifest, opts)
+	err = audited.Backend.CommitManifest(ctx, site, manifest, opts)
+	if err != nil && id.IsValid() {
+		// We don't know if there is an error (e.g. if the domain is frozen) until we try actually
+		// committing the manifest, meaning the audit record is always appended. But we also don't
+		// need to keep the content pushed to frozen domains (i.e. spam or worse), and the detached
+		// status provides some visual indication in the audit log.
+		audited.Backend.DetachAuditRecord(ctx, id)
+	}
+	return err
 }
 
 func (audited *auditedBackend) DeleteManifest(
 	ctx context.Context, site names.Site, opts ModifyManifestOptions,
 ) error {
-	if err := audited.appendNewAuditRecord(ctx, &AuditRecord{
+	if _, err := audited.appendNewAuditRecord(ctx, &AuditRecord{
 		Event:   AuditEvent_DeleteManifest.Enum(),
 		Domain:  proto.String(site.Domain.String()),
 		Project: proto.String(site.Project.String()),
@@ -426,7 +441,7 @@ func (audited *auditedBackend) DeleteManifest(
 }
 
 func (audited *auditedBackend) ExpireManifest(ctx context.Context, site names.Site) error {
-	if err := audited.appendNewAuditRecord(ctx, &AuditRecord{
+	if _, err := audited.appendNewAuditRecord(ctx, &AuditRecord{
 		Event:   AuditEvent_ExpireManifest.Enum(),
 		Domain:  proto.String(site.Domain.String()),
 		Project: proto.String(site.Project.String()),
@@ -438,7 +453,7 @@ func (audited *auditedBackend) ExpireManifest(ctx context.Context, site names.Si
 }
 
 func (audited *auditedBackend) FreezeDomain(ctx context.Context, domain names.Domain) error {
-	if err := audited.appendNewAuditRecord(ctx, &AuditRecord{
+	if _, err := audited.appendNewAuditRecord(ctx, &AuditRecord{
 		Event:  AuditEvent_FreezeDomain.Enum(),
 		Domain: proto.String(domain.String()),
 	}); err != nil {
@@ -449,7 +464,7 @@ func (audited *auditedBackend) FreezeDomain(ctx context.Context, domain names.Do
 }
 
 func (audited *auditedBackend) UnfreezeDomain(ctx context.Context, domain names.Domain) error {
-	if err := audited.appendNewAuditRecord(ctx, &AuditRecord{
+	if _, err := audited.appendNewAuditRecord(ctx, &AuditRecord{
 		Event:  AuditEvent_UnfreezeDomain.Enum(),
 		Domain: proto.String(domain.String()),
 	}); err != nil {
