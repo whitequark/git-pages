@@ -24,7 +24,6 @@ import (
 	"github.com/pquerna/cachecontrol/cacheobject"
 	"github.com/prometheus/client_golang/prometheus"
 	"github.com/prometheus/client_golang/prometheus/promauto"
-	"google.golang.org/protobuf/proto"
 )
 
 const notFoundPage = "404.html"
@@ -980,7 +979,7 @@ func postPage(w http.ResponseWriter, r *http.Request) error {
 func ServePages(w http.ResponseWriter, r *http.Request) {
 	r = r.WithContext(WithPrincipal(r.Context()))
 	if config.Audit.IncludeIPs != "" {
-		GetPrincipal(r.Context()).IpAddress = proto.String(r.RemoteAddr)
+		GetPrincipal(r.Context()).IpAddress = new(r.RemoteAddr)
 	}
 	switch r.Method {
 	case "PUT", "PATCH", "POST":

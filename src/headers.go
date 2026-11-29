@@ -11,7 +11,6 @@ import (
 	"strings"
 
 	"codeberg.org/git-pages/go-headers"
-	"google.golang.org/protobuf/proto"
 )
 
 var ErrHeaderNotAllowed = errors.New("custom header not allowed")
@@ -130,7 +129,7 @@ func ProcessHeadersFile(ctx context.Context, manifest *Manifest) error {
 			case "Basic-Auth":
 				hasBasicAuth = true
 				for _, value := range values {
-					for _, usernamePassword := range strings.Split(value, " ") {
+					for usernamePassword := range strings.SplitSeq(value, " ") {
 						if usernamePassword == "" {
 							continue
 						}
@@ -140,15 +139,15 @@ func ProcessHeadersFile(ctx context.Context, manifest *Manifest) error {
 							continue
 						} else {
 							credentials = append(credentials, &BasicCredential{
-								Username: proto.String(username),
-								Password: proto.String(password),
+								Username: new(username),
+								Password: new(password),
 							})
 						}
 					}
 				}
 			default:
 				headerMap = append(headerMap, &Header{
-					Name:   proto.String(header),
+					Name:   new(header),
 					Values: values,
 				})
 			}
@@ -157,7 +156,7 @@ func ProcessHeadersFile(ctx context.Context, manifest *Manifest) error {
 		// This is intentional: in `_headers` files processing terminates at the first matching
 		// clause, and Netlify mixes Basic-Auth with all the other headers.
 		manifest.Headers = append(manifest.Headers, &HeaderRule{
-			Path:      proto.String(rule.Path),
+			Path:      new(rule.Path),
 			HeaderMap: headerMap,
 		})
 		// We're using `hasBasicAuth` instead of `len(credentials) > 0` so that if a `_headers`
@@ -165,7 +164,7 @@ func ProcessHeadersFile(ctx context.Context, manifest *Manifest) error {
 		// denies access).
 		if hasBasicAuth {
 			manifest.BasicAuth = append(manifest.BasicAuth, &BasicAuthRule{
-				Path:        proto.String(rule.Path),
+				Path:        new(rule.Path),
 				Credentials: credentials,
 			})
 		}

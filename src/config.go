@@ -249,7 +249,7 @@ func walkConfigScope(scopeState walkConfigState, onKey func(string, reflect.Valu
 func walkConfig(config *Config, onKey func(string, reflect.Value) error) error {
 	state := walkConfigState{
 		config:    reflect.ValueOf(config).Elem(),
-		scopeType: reflect.TypeOf(config).Elem(),
+		scopeType: reflect.TypeFor[Config](),
 		index:     []int{},
 		segments:  []string{"PAGES"},
 	}

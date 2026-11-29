@@ -100,9 +100,9 @@ func FetchRepository(
 	// Create a manifest for the tree object corresponding to `branch`, but do not populate it
 	// with data yet; instead, record all the blobs we'll need.
 	manifest := NewManifest()
-	manifest.RepoUrl = proto.String(repoURL)
-	manifest.Branch = proto.String(branch)
-	manifest.Commit = proto.String(ref.Hash().String())
+	manifest.RepoUrl = new(repoURL)
+	manifest.Branch = new(branch)
+	manifest.Commit = new(ref.Hash().String())
 	blobsNeeded := map[plumbing.Hash]*Entry{}
 	for {
 		name, entry, err := walker.Next()
@@ -123,7 +123,7 @@ func FetchRepository(
 				} else {
 					manifestEntry.Type = Type_InlineFile.Enum()
 				}
-				manifestEntry.GitHash = proto.String(entry.Hash.String())
+				manifestEntry.GitHash = new(entry.Hash.String())
 			} else if entry.Mode == filemode.Dir {
 				manifestEntry.Type = Type_Directory.Enum()
 			} else {
@@ -243,8 +243,8 @@ func readGitBlob(
 
 	entry.Data = data
 	entry.Transform = Transform_Identity.Enum()
-	entry.OriginalSize = proto.Int64(blob.Size)
-	entry.CompressedSize = proto.Int64(blob.Size)
+	entry.OriginalSize = new(blob.Size)
+	entry.CompressedSize = new(blob.Size)
 
 	return nil
 }

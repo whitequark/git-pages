@@ -31,7 +31,6 @@ import (
 	"github.com/kankanreno/go-snowflake"
 	"github.com/prometheus/client_golang/prometheus/promhttp"
 	"golang.org/x/crypto/acme"
-	"google.golang.org/protobuf/proto"
 )
 
 var config *Config
@@ -409,7 +408,7 @@ func Main(versionInfo string) {
 		}
 
 		ctx = WithPrincipal(ctx)
-		GetPrincipal(ctx).CliAdmin = proto.Bool(true)
+		GetPrincipal(ctx).CliAdmin = new(true)
 
 		ctx = WithReason(ctx)
 		*GetReason(ctx) = *reason
@@ -850,7 +849,7 @@ func Main(versionInfo string) {
 		})
 
 		for _, sizes := range analysis {
-			var colorize func(string, ...interface{}) string
+			var colorize func(string, ...any) string
 			fractionSize :=
 				float32(sizes.CurrentBlobSize) / float32(config.Limits.MaxSiteSize.Bytes())
 			switch {

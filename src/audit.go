@@ -321,7 +321,7 @@ func (audited *auditedBackend) appendNewAuditRecord(
 ) (id AuditID, err error) {
 	if config.Audit.Collect {
 		id = GenerateAuditID()
-		record.Id = proto.Int64(int64(id))
+		record.Id = new(int64(id))
 		record.Timestamp = timestamppb.Now()
 		record.Principal = GetPrincipal(ctx)
 		if reason := GetReason(ctx); reason != nil && *reason != "" {
@@ -407,8 +407,8 @@ func (audited *auditedBackend) CommitManifest(
 ) error {
 	id, err := audited.appendNewAuditRecord(ctx, &AuditRecord{
 		Event:    AuditEvent_CommitManifest.Enum(),
-		Domain:   proto.String(site.Domain.String()),
-		Project:  proto.String(site.Project.String()),
+		Domain:   new(site.Domain.String()),
+		Project:  new(site.Project.String()),
 		Manifest: manifest,
 	})
 	if err != nil {
@@ -431,8 +431,8 @@ func (audited *auditedBackend) DeleteManifest(
 ) error {
 	if _, err := audited.appendNewAuditRecord(ctx, &AuditRecord{
 		Event:   AuditEvent_DeleteManifest.Enum(),
-		Domain:  proto.String(site.Domain.String()),
-		Project: proto.String(site.Project.String()),
+		Domain:  new(site.Domain.String()),
+		Project: new(site.Project.String()),
 	}); err != nil {
 		return err
 	}
@@ -443,8 +443,8 @@ func (audited *auditedBackend) DeleteManifest(
 func (audited *auditedBackend) ExpireManifest(ctx context.Context, site names.Site) error {
 	if _, err := audited.appendNewAuditRecord(ctx, &AuditRecord{
 		Event:   AuditEvent_ExpireManifest.Enum(),
-		Domain:  proto.String(site.Domain.String()),
-		Project: proto.String(site.Project.String()),
+		Domain:  new(site.Domain.String()),
+		Project: new(site.Project.String()),
 	}); err != nil {
 		return err
 	}
@@ -455,7 +455,7 @@ func (audited *auditedBackend) ExpireManifest(ctx context.Context, site names.Si
 func (audited *auditedBackend) FreezeDomain(ctx context.Context, domain names.Domain) error {
 	if _, err := audited.appendNewAuditRecord(ctx, &AuditRecord{
 		Event:  AuditEvent_FreezeDomain.Enum(),
-		Domain: proto.String(domain.String()),
+		Domain: new(domain.String()),
 	}); err != nil {
 		return err
 	}
@@ -466,7 +466,7 @@ func (audited *auditedBackend) FreezeDomain(ctx context.Context, domain names.Do
 func (audited *auditedBackend) UnfreezeDomain(ctx context.Context, domain names.Domain) error {
 	if _, err := audited.appendNewAuditRecord(ctx, &AuditRecord{
 		Event:  AuditEvent_UnfreezeDomain.Enum(),
-		Domain: proto.String(domain.String()),
+		Domain: new(domain.String()),
 	}); err != nil {
 		return err
 	}

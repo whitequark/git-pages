@@ -16,7 +16,6 @@ import (
 
 	"github.com/c2h5oh/datasize"
 	"github.com/klauspost/compress/zstd"
-	"google.golang.org/protobuf/proto"
 )
 
 var ErrArchiveTooLarge = errors.New("archive too large")
@@ -136,7 +135,7 @@ func ExtractTar(ctx context.Context, reader io.Reader, oldManifest *Manifest) (*
 			// `git-archive <commit-ish>` puts the commit hash in the `comment` field, but we don't
 			// know where the archive comes from or what information it really contains.
 			if comment, found := header.PAXRecords["comment"]; found {
-				manifest.Comment = proto.String(comment)
+				manifest.Comment = new(comment)
 			}
 		default:
 			AddProblem(manifest, fileName, "tar: unsupported type '%c'", header.Typeflag)

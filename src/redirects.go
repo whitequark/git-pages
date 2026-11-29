@@ -11,7 +11,6 @@ import (
 
 	"codeberg.org/git-pages/git-pages/src/names"
 	"codeberg.org/git-pages/go-redirects"
-	"google.golang.org/protobuf/proto"
 )
 
 const RedirectsFileName string = "_redirects"
@@ -120,10 +119,10 @@ func ProcessRedirectsFile(ctx context.Context, project names.Project, manifest *
 			continue
 		}
 		manifest.Redirects = append(manifest.Redirects, &RedirectRule{
-			From:   proto.String(rule.From),
-			To:     proto.String(rule.To),
-			Status: proto.Uint32(uint32(rule.Status)),
-			Force:  proto.Bool(rule.Force),
+			From:   new(rule.From),
+			To:     new(rule.To),
+			Status: new(uint32(rule.Status)),
+			Force:  new(rule.Force),
 		})
 	}
 	return nil

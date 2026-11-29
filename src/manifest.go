@@ -140,8 +140,8 @@ func NewManifestEntry(type_ Type, data []byte) *Entry {
 	if data != nil {
 		entry.Data = data
 		entry.Transform = Transform_Identity.Enum()
-		entry.OriginalSize = proto.Int64(int64(len(data)))
-		entry.CompressedSize = proto.Int64(int64(len(data)))
+		entry.OriginalSize = new(int64(len(data)))
+		entry.CompressedSize = new(int64(len(data)))
 
 		if type_ == Type_InlineFile {
 			// Fill in `git_hash` even for files not originating from git using the SHA256 algorithm;
@@ -150,7 +150,7 @@ func NewManifestEntry(type_ Type, data []byte) *Entry {
 			// incremental updates.
 			hasher := plumbing.NewHasher(format.SHA256, plumbing.BlobObject, int64(len(data)))
 			hasher.Write(data)
-			entry.GitHash = proto.String(hasher.Sum().String())
+			entry.GitHash = new(hasher.Sum().String())
 		}
 	}
 	return entry
@@ -183,8 +183,8 @@ func AddDirectory(manifest *Manifest, dirName string) *Entry {
 func AddProblem(manifest *Manifest, pathName, format string, args ...any) error {
 	cause := fmt.Sprintf(format, args...)
 	manifest.Problems = append(manifest.Problems, &Problem{
-		Path:  proto.String(pathName),
-		Cause: proto.String(cause),
+		Path:  new(pathName),
+		Cause: new(cause),
 	})
 	return fmt.Errorf("%s: %s", pathName, cause)
 }
@@ -321,7 +321,7 @@ func DetectContentType(manifest *Manifest) {
 			if contentType == "" {
 				contentType = http.DetectContentType(entry.Data[:min(512, len(entry.Data))])
 			}
-			entry.ContentType = proto.String(contentType)
+			entry.ContentType = new(contentType)
 		} else if entry.GetContentType() == "" {
 			panic(fmt.Errorf("DetectContentType encountered invalid entry: %v, %v",
 				entry.GetType(), entry.GetTransform()))
@@ -351,14 +351,14 @@ func CompressFiles(ctx context.Context, manifest *Manifest) {
 			if int64(len(compressedData)) < entry.GetOriginalSize() {
 				entry.Data = compressedData
 				entry.Transform = Transform_Zstd.Enum()
-				entry.CompressedSize = proto.Int64(int64(len(entry.Data)))
+				entry.CompressedSize = new(int64(len(entry.Data)))
 			}
 		}
 		originalSize += entry.GetOriginalSize()
 		compressedSize += entry.GetCompressedSize()
 	}
-	manifest.OriginalSize = proto.Int64(originalSize)
-	manifest.CompressedSize = proto.Int64(compressedSize)
+	manifest.OriginalSize = new(originalSize)
+	manifest.CompressedSize = new(compressedSize)
 
 	if originalSize != 0 {
 		spaceSaving := (float64(originalSize) - float64(compressedSize)) / float64(originalSize)

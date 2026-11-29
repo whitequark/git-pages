@@ -17,7 +17,7 @@ import (
 
 func createPlaceholderManifest(ctx context.Context, site names.Site) *Manifest {
 	manifest := NewManifest()
-	manifest.Corrupted = proto.Bool(true)
+	manifest.Corrupted = new(true)
 	AddFile(manifest, "index.html",
 		[]byte("<!DOCTYPE html>"+
 			"<h1>Data corruption</h1>"+
@@ -26,12 +26,12 @@ func createPlaceholderManifest(ctx context.Context, site names.Site) *Manifest {
 	)
 	manifest.Redirects = []*RedirectRule{
 		{
-			From: proto.String("/*"),
-			To:   proto.String("/index.html"),
+			From: new("/*"),
+			To:   new("/index.html"),
 			// Status 500 cannot be used in a `_redirects` file, but we can create such a redirect
 			// rule manually.
 			Status: proto.Uint32(http.StatusInternalServerError),
-			Force:  proto.Bool(true),
+			Force:  new(true),
 		},
 	}
 	return manifest
@@ -39,7 +39,7 @@ func createPlaceholderManifest(ctx context.Context, site names.Site) *Manifest {
 
 func createPlaceholderAuditRecord(ctx context.Context, id AuditID) *AuditRecord {
 	record := &AuditRecord{Event: AuditEvent_CorruptedEvent.Enum()}
-	record.Id = proto.Int64(int64(id))
+	record.Id = new(int64(id))
 	record.Timestamp = timestamppb.Now()
 	record.Principal = GetPrincipal(ctx)
 	if reason := GetReason(ctx); reason != nil && *reason != "" {
