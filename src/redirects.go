@@ -211,7 +211,7 @@ next:
 			Scheme:   toOrFromComponent(ruleToURL.Scheme, fromURL.Scheme),
 			Host:     toOrFromComponent(ruleToURL.Host, fromURL.Host),
 			Path:     "/" + strings.Join(toSegments, "/"),
-			RawQuery: fromURL.RawQuery,
+			RawQuery: toOrFromComponent(ruleToURL.RawQuery, fromURL.RawQuery),
 			Fragment: toOrFromComponent(ruleToURL.Fragment, fromURL.Fragment),
 		}
 		status = int(*rule.Status)
