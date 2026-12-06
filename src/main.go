@@ -68,7 +68,7 @@ func configureFeatures(ctx context.Context) (err error) {
 func configureMemLimit(ctx context.Context) (err error) {
 	// Avoid being OOM killed by not garbage collecting early enough.
 	memlimitBefore := datasize.ByteSize(debug.SetMemoryLimit(-1))
-	automemlimit.SetGoMemLimitWithOpts(
+	automemlimit.Set(
 		automemlimit.WithLogger(slog.New(slog.DiscardHandler)),
 		automemlimit.WithProvider(
 			automemlimit.ApplyFallback(

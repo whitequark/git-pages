@@ -18,8 +18,8 @@ schema = 3
     hash = 'sha256-ptdUJvuc21ixeLt+M5way/na3aCnCO4MYHWulWp8NEY='
 
   [mod.'github.com/KimMachineGun/automemlimit']
-    version = 'v0.7.5'
-    hash = 'sha256-lH/ip9j2hbYUc2W/XIYve/5TScQPZtEZe3hu76CY//k='
+    version = 'v1.0.2'
+    hash = 'sha256-Gb8UC5u5/YV+L8kkT406Je/gG7tGM/PvqxWD5eKvyRc='
 
   [mod.'github.com/Microsoft/go-winio']
     version = 'v0.6.2'
