@@ -29,7 +29,7 @@ You can install _git-pages_ using one of the following methods:
 
 1. **Installing a package**.
 
-   [![Packaging status](https://repology.org/badge/vertical-allrepos/git-pages.svg)](https://repology.org/project/git-pages/versions)
+   [![Packaging status](https://repology.org/badge/vertical-allrepos/git-pages.svg?columns=3)](https://repology.org/project/git-pages/versions)
 
 1. **Using a Docker container**. Choose between the latest build or a [release tag][containers], then refer to the [container options](#container-options) section.
 
