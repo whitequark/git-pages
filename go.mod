@@ -23,8 +23,8 @@ require (
 	github.com/prometheus/client_golang v1.23.2
 	github.com/samber/slog-multi v1.8.0
 	github.com/valyala/fasttemplate v1.2.2
-	golang.org/x/crypto v0.59.0
-	golang.org/x/net v0.62.0
+	golang.org/x/crypto v0.60.0
+	golang.org/x/net v0.64.0
 	google.golang.org/protobuf v1.36.11
 )
 
