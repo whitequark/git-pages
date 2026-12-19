@@ -294,7 +294,11 @@ func getPage(w http.ResponseWriter, r *http.Request) error {
 			case "zstd":
 				iow, _ = zstd.NewWriter(w)
 			}
-			return CollectTar(r.Context(), iow, manifest, metadata)
+			err = CollectTar(r.Context(), iow, manifest, metadata)
+			if closer, ok := iow.(io.Closer); ok {
+				closer.Close() // only for gzip and zstd
+			}
+			return err
 
 		default:
 			w.WriteHeader(http.StatusNotFound)

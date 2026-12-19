@@ -126,14 +126,10 @@ func CollectTar(
 		}
 	}
 
-	err = archive.Flush()
+	err = archive.Close()
 	if err != nil {
 		return fmt.Errorf("tar: %w", err)
 	}
 
-	flusher, ok := writer.(Flusher)
-	if ok {
-		err = flusher.Flush()
-	}
 	return err
 }

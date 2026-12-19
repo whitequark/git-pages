@@ -19,7 +19,7 @@ func makeInit() []byte {
 		Name:     "index.html",
 	})
 	archive.Write([]byte{})
-	archive.Flush()
+	archive.Close()
 	return writer.Bytes()
 }
 
@@ -46,7 +46,7 @@ func makePatch(n int) []byte {
 		Name:     fmt.Sprintf("%d.txt", n),
 	})
 	archive.Write([]byte{})
-	archive.Flush()
+	archive.Close()
 	return writer.Bytes()
 }
 
