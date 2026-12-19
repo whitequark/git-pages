@@ -277,8 +277,8 @@ func Main(versionInfo string) {
 		"delete all sites under `domain` (but not its subdomains)")
 	auditLog := flag.Bool("audit-log", false,
 		"display audit log, filtered by <domain>... if specified")
-	auditRead := flag.String("audit-read", "",
-		"extract contents of audit record `id` to files '<id>-*'")
+	auditRead := flag.Bool("audit-read", false,
+		"extract contents of audit record(s) <id>... to files '<id>-{archive.tar,event.json,manifest.json}'")
 	auditRollback := flag.String("audit-rollback", "",
 		"restore site from contents of audit record `id`")
 	auditExpire := flag.String("audit-expire", "",
@@ -323,7 +323,7 @@ func Main(versionInfo string) {
 		*unfreezeDomain != "",
 		*purgeDomain != "",
 		*auditLog,
-		*auditRead != "",
+		*auditRead,
 		*auditRollback != "",
 		*auditExpire != "",
 		*auditDetach != "",
@@ -678,19 +678,25 @@ func Main(versionInfo string) {
 			fmt.Fprintln(color.Output, strings.Join(parts, " "))
 		}
 
-	case *auditRead != "":
-		id, err := ParseAuditID(*auditRead)
-		if err != nil {
-			logc.Fatalln(ctx, err)
+	case *auditRead:
+		ids := []AuditID{}
+		for _, arg := range flag.Args() {
+			if id, err := ParseAuditID(arg); err != nil {
+				logc.Fatalln(ctx, err)
+			} else {
+				ids = append(ids, id)
+			}
 		}
 
-		record, err := backend.QueryAuditLog(ctx, id)
-		if err != nil {
-			logc.Fatalln(ctx, err)
-		}
+		for _, id := range ids {
+			record, err := backend.QueryAuditLog(ctx, id)
+			if err != nil {
+				logc.Fatalln(ctx, err)
+			}
 
-		if err = ExtractAuditRecord(ctx, id, record, "."); err != nil {
-			logc.Fatalln(ctx, err)
+			if err = ExtractAuditRecord(ctx, id, record, "."); err != nil {
+				logc.Fatalln(ctx, err)
+			}
 		}
 
 	case *auditRollback != "":
