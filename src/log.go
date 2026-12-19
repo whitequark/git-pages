@@ -28,6 +28,9 @@ func (l slogWithCtx) log(ctx context.Context, level slog.Level, msg string) {
 	runtime.Callers(3, pcs[:])
 
 	record := slog.NewRecord(time.Now(), level, strings.TrimRight(msg, "\n"), pcs[0])
+	if requestId := GetRequestId(ctx); requestId != "" {
+		record.Add(slog.String("req", requestId))
+	}
 	if principal := GetPrincipal(ctx); principal != nil {
 		record.Add(slog.String("who", principal.Describe()))
 	}

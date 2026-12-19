@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"compress/gzip"
 	"context"
+	"crypto/rand"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -980,7 +981,25 @@ func postPage(w http.ResponseWriter, r *http.Request) error {
 	return nil
 }
 
+type requestIdKey struct{}
+
+var RequestIdKey = requestIdKey{}
+
+func WithFreshRequestId(ctx context.Context) context.Context {
+	requestId := make([]byte, 8)
+	rand.Read(requestId)
+	return context.WithValue(ctx, RequestIdKey, fmt.Sprintf("%x", requestId))
+}
+
+func GetRequestId(ctx context.Context) string {
+	if principal, ok := ctx.Value(RequestIdKey).(string); ok {
+		return principal
+	}
+	return ""
+}
+
 func ServePages(w http.ResponseWriter, r *http.Request) {
+	r = r.WithContext(WithFreshRequestId(r.Context()))
 	if !slices.Contains([]string{"HEAD", "GET"}, r.Method) ||
 		r.Header.Get("Authorization") != "" ||
 		r.Header.Get("Forge-Authorization") != "" {
