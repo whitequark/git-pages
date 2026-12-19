@@ -52,6 +52,32 @@ func GetPrincipal(ctx context.Context) *Principal {
 	return nil
 }
 
+func (principal *Principal) Describe() string {
+	var items []string
+	if principal != nil {
+		if principal.GetIpAddress() != "" {
+			items = append(items, principal.GetIpAddress())
+		}
+		if principal.GetForgeUser() != nil {
+			items = append(items, fmt.Sprintf("%s/%s(%d)",
+				principal.GetForgeUser().GetOrigin(),
+				principal.GetForgeUser().GetName(),
+				principal.GetForgeUser().GetId()))
+		}
+		if principal.GetRepoUrl() != "" {
+			items = append(items, principal.GetRepoUrl())
+		}
+		if principal.GetCliAdmin() {
+			items = append(items, "<cli-admin>")
+		}
+	}
+	if len(items) > 0 {
+		return strings.Join(items, ",")
+	} else {
+		return "<unknown>"
+	}
+}
+
 type reasonKey struct{}
 
 var ReasonKey = reasonKey{}
@@ -121,32 +147,6 @@ func (record *AuditRecord) GetAuditID() AuditID {
 	return AuditID(record.GetId())
 }
 
-func (record *AuditRecord) DescribePrincipal() string {
-	var items []string
-	if record.Principal != nil {
-		if record.Principal.GetIpAddress() != "" {
-			items = append(items, record.Principal.GetIpAddress())
-		}
-		if record.Principal.GetForgeUser() != nil {
-			items = append(items, fmt.Sprintf("%s/%s(%d)",
-				record.Principal.GetForgeUser().GetOrigin(),
-				record.Principal.GetForgeUser().GetName(),
-				record.Principal.GetForgeUser().GetId()))
-		}
-		if record.Principal.GetRepoUrl() != "" {
-			items = append(items, record.Principal.GetRepoUrl())
-		}
-		if record.Principal.GetCliAdmin() {
-			items = append(items, "<cli-admin>")
-		}
-	}
-	if len(items) > 0 {
-		return strings.Join(items, ",")
-	} else {
-		return "<unknown>"
-	}
-}
-
 func (record *AuditRecord) DescribeResource() string {
 	desc := "<unknown>"
 	if record.Domain != nil && record.Project != nil {
@@ -155,6 +155,10 @@ func (record *AuditRecord) DescribeResource() string {
 		desc = *record.Domain
 	}
 	return desc
+}
+
+func (record *AuditRecord) DescribePrincipal() string {
+	return record.Principal.Describe()
 }
 
 func (record *AuditRecord) IsDetachable() bool {

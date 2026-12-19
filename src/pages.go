@@ -977,9 +977,15 @@ func postPage(w http.ResponseWriter, r *http.Request) error {
 }
 
 func ServePages(w http.ResponseWriter, r *http.Request) {
-	r = r.WithContext(WithPrincipal(r.Context()))
-	if config.Audit.IncludeIPs != "" {
-		GetPrincipal(r.Context()).IpAddress = new(r.RemoteAddr)
+	if !slices.Contains([]string{"HEAD", "GET"}, r.Method) ||
+		r.Header.Get("Authorization") != "" ||
+		r.Header.Get("Forge-Authorization") != "" {
+		// Only authorized requests have their IPs logged; plain HEAD/GET requests of site visitors
+		// have IP addresses concealed for privacy regardless of configuration.
+		r = r.WithContext(WithPrincipal(r.Context()))
+		if config.Audit.IncludeIPs != "" {
+			GetPrincipal(r.Context()).IpAddress = new(r.RemoteAddr)
+		}
 	}
 	switch r.Method {
 	case "PUT", "PATCH", "POST":
