@@ -229,7 +229,7 @@ func usage() {
 	fmt.Fprintf(os.Stderr, "(admin)  "+
 		"git-pages {-freeze-domain|-unfreeze-domain|-purge-domain} <domain>\n")
 	fmt.Fprintf(os.Stderr, "(audit)  "+
-		"git-pages {-audit-log|-audit-read <id>|-audit-rollback <id>}\n")
+		"git-pages {-audit-log [<domain>...]|-audit-read <id>|-audit-rollback <id>}\n")
 	fmt.Fprintf(os.Stderr, "(audit)  "+
 		"git-pages {-audit-expire <days>|-audit-detach <domain>/<project>}\n")
 	fmt.Fprintf(os.Stderr, "(audit)  "+
@@ -276,7 +276,7 @@ func Main(versionInfo string) {
 	purgeDomain := flag.String("purge-domain", "",
 		"delete all sites under `domain` (but not its subdomains)")
 	auditLog := flag.Bool("audit-log", false,
-		"display audit log")
+		"display audit log, filtered by <domain>... if specified")
 	auditRead := flag.String("audit-read", "",
 		"extract contents of audit record `id` to files '<id>-*'")
 	auditRollback := flag.String("audit-rollback", "",
@@ -595,11 +595,36 @@ func Main(versionInfo string) {
 		logc.Printf(ctx, "admin: purged %s (%d sites)\n", domain, purgeCount)
 
 	case *auditLog:
+		filterDomains := []names.Domain{}
+		for _, arg := range flag.Args() {
+			filterDomains = append(filterDomains, domainArg(arg))
+		}
+
+		filterFunc := func(record *AuditRecord) bool {
+			if len(filterDomains) == 0 {
+				return true
+			} else {
+				if domain, err := names.ParseDomain(record.GetDomain(), names.ParseDomainRelaxed); err != nil {
+					logc.Fatalln(ctx, err)
+				} else {
+					for _, filterDomain := range filterDomains {
+						if domain.IsSubdomainOf(filterDomain) {
+							return true
+						}
+					}
+				}
+				return false
+			}
+		}
+
 		records := []*AuditRecord{}
 		ids := backend.SearchAuditLog(ctx, SearchAuditLogOptions{})
 		for record, err := range backend.GetAuditLogRecords(ctx, ids) {
 			if err != nil {
 				logc.Fatalln(ctx, err)
+			}
+			if !filterFunc(record) {
+				continue
 			}
 			if record.Manifest != nil {
 				// Records can get pretty large, and there can be a lot of them, which puts

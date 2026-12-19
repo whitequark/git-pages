@@ -71,4 +71,8 @@ func TestDomainProperties(t *testing.T) {
 	// domain below must be on PSL
 	checkEq(t, Domain{"codeberg.page"}.EffectiveTLDPlusOne([]Domain{}).String(),
 		"codeberg.page")
+
+	checkEq(t, Domain{"example.org"}.IsSubdomainOf(Domain{"example.org"}), true)
+	checkEq(t, Domain{"meow.example.org"}.IsSubdomainOf(Domain{"example.org"}), true)
+	checkEq(t, Domain{"example.com"}.IsSubdomainOf(Domain{"example.org"}), false)
 }

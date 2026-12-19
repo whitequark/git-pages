@@ -99,3 +99,7 @@ func (d Domain) EffectiveTLDPlusOne(extraSuffixes []Domain) Domain {
 
 	return Domain{eTLDp1}
 }
+
+func (d Domain) IsSubdomainOf(parent Domain) bool {
+	return d == parent || strings.HasSuffix(d.name, "."+parent.name)
+}
