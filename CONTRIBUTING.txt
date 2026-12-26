@@ -1,0 +1,7 @@
+USE OF LARGE LANGUAGE MODELS / "GENERATIVE AI" TOOLS
+
+Contributions created using large language models or "generative AI" tools are
+not accepted. This includes code, documentation, any text on the issue tracker,
+and all communication in project-related spaces. As an exception to the policy,
+security disclosures, regardless of their source, may be sent to email address
+whitequark@whitequark.org.
