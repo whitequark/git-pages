@@ -1071,6 +1071,6 @@ func ServePages(w http.ResponseWriter, r *http.Request) {
 			http.Error(w, message, http.StatusRequestEntityTooLarge)
 			err = errors.New(message)
 		}
-		logc.Println(r.Context(), "pages err:", err)
+		logc.Warnf(r.Context(), "pages err: %s\n", err)
 	}
 }

@@ -26,7 +26,7 @@ func TraceGarbage(ctx context.Context) error {
 				if size, ok := allBlobs[blobName]; ok {
 					liveBlobs[blobName] = size
 				} else {
-					logc.Printf(ctx, "trace err: %s/%s: dangling reference %s",
+					logc.Warnf(ctx, "trace err: %s/%s: dangling reference %s",
 						manifestKind, manifestName, blobName)
 				}
 			}

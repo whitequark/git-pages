@@ -130,7 +130,7 @@ func Update(
 			logc.Printf(ctx, "update %s ok: %s", site, status)
 		}
 	} else {
-		logc.Printf(ctx, "update %s err: %s", site, err)
+		logc.Warnf(ctx, "update %s err: %s", site, err)
 	}
 
 	return UpdateResult{outcome, storedManifest, err}
@@ -151,7 +151,7 @@ func UpdateFromRepository(
 
 	oldManifest, _, err := backend.GetManifest(ctx, site, GetManifestOptions{})
 	if err != nil && !errors.Is(err, ErrObjectNotFound) {
-		logc.Printf(ctx, "update %s err: %s", site, err)
+		logc.Warnf(ctx, "update %s err: %s", site, err)
 		result = UpdateResult{UpdateError, nil, err}
 		return
 	}
@@ -191,7 +191,7 @@ func UpdateFromArchive(
 
 	oldManifest, _, err := backend.GetManifest(ctx, site, GetManifestOptions{})
 	if err != nil && !errors.Is(err, ErrObjectNotFound) {
-		logc.Printf(ctx, "update %s err: %s", site, err)
+		logc.Warnf(ctx, "update %s err: %s", site, err)
 		result = UpdateResult{UpdateError, nil, err}
 		return
 	}
@@ -219,7 +219,7 @@ func UpdateFromArchive(
 	}
 
 	if err != nil {
-		logc.Printf(ctx, "update %s err: %s", site, err)
+		logc.Warnf(ctx, "update %s err: %s", site, err)
 		result = UpdateResult{UpdateError, nil, err}
 	} else {
 		if repoURL != "" {
@@ -259,7 +259,7 @@ func PartialUpdateFromArchive(
 		if errors.Is(err, ErrObjectNotFound) {
 			err = joinErrors(errPartialUpdateSiteMustExist, err)
 		}
-		logc.Printf(ctx, "patch %s err: %s", site, err)
+		logc.Warnf(ctx, "patch %s err: %s", site, err)
 		result = UpdateResult{UpdateError, nil, err}
 		return
 	}
@@ -295,7 +295,7 @@ func PartialUpdateFromArchive(
 	}
 
 	if err != nil {
-		logc.Printf(ctx, "patch %s err: %s", site, err)
+		logc.Warnf(ctx, "patch %s err: %s", site, err)
 		result = UpdateResult{UpdateError, nil, err}
 	} else {
 		if err = PrepareManifest(ctx, site, newManifest); err != nil {

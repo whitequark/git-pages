@@ -68,7 +68,7 @@ func FetchRepository(
 			Filter:        filter,
 		})
 		if err != nil {
-			logc.Printf(ctx, "clone err: %s %s filter=%q\n", repoURL, branch, filter)
+			logc.Warnf(ctx, "clone err: %s %s filter=%q\n", repoURL, branch, filter)
 			continue
 		} else {
 			logc.Printf(ctx, "clone ok: %s %s filter=%q\n", repoURL, branch, filter)

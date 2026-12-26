@@ -261,7 +261,7 @@ func AuditEventProcessor(command string, args []string) (http.Handler, error) {
 
 		id, err := ParseAuditID(r.URL.RawQuery)
 		if err != nil {
-			logc.Printf(ctx, "audit process err: malformed query\n")
+			logc.Warnf(ctx, "audit process err: malformed query\n")
 			http.Error(w, "malformed query", http.StatusBadRequest)
 			return
 		} else {
@@ -270,7 +270,7 @@ func AuditEventProcessor(command string, args []string) (http.Handler, error) {
 
 		record, err := backend.QueryAuditLog(ctx, id)
 		if err != nil {
-			logc.Printf(ctx, "audit process err: missing record\n")
+			logc.Warnf(ctx, "audit process err: missing record\n")
 			http.Error(w, "missing record", http.StatusNotFound)
 			return
 		}
@@ -283,14 +283,14 @@ func AuditEventProcessor(command string, args []string) (http.Handler, error) {
 		defer os.RemoveAll(cmd.Dir)
 
 		if err = ExtractAuditRecord(ctx, id, record, cmd.Dir); err != nil {
-			logc.Printf(ctx, "audit process %s err: %s\n", id, err)
+			logc.Warnf(ctx, "audit process %s err: %s\n", id, err)
 			http.Error(w, err.Error(), http.StatusInternalServerError)
 			return
 		}
 
 		output, err := cmd.CombinedOutput()
 		if err != nil {
-			logc.Printf(ctx, "audit process %s err: %s; %s\n", id, err, string(output))
+			logc.Warnf(ctx, "audit process %s err: %s; %s\n", id, err, string(output))
 			w.WriteHeader(http.StatusServiceUnavailable)
 			if len(output) == 0 {
 				fmt.Fprintln(w, err.Error())
@@ -392,10 +392,10 @@ func notifyAudit(ctx context.Context, id AuditID) {
 				} else {
 					sleepFor := backoff.Duration()
 					if err != nil {
-						logc.Printf(ctx, "audit notify %s err: %s (retry in %s)",
+						logc.Warnf(ctx, "audit notify %s err: %s (retry in %s)",
 							id, err, sleepFor)
 					} else {
-						logc.Printf(ctx, "audit notify %s fail: %s (retry in %s); %s",
+						logc.Warnf(ctx, "audit notify %s fail: %s (retry in %s); %s",
 							id, resp.Status, sleepFor, string(body))
 					}
 					auditNotifyErrorCount.Inc()

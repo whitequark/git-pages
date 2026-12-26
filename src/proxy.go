@@ -69,7 +69,7 @@ func proxyCheckDomain(w http.ResponseWriter, r *http.Request, domain names.Domai
 		// thankfully making it unnecessary to examine X.509 certificates manually here.)
 		found, err = tryDialWithSNI(r.Context(), domain.String())
 		if err != nil {
-			logc.Printf(r.Context(), "proxy err: check SNI: %s\n", err)
+			logc.Warnf(r.Context(), "proxy err: check SNI: %s\n", err)
 		}
 	}
 

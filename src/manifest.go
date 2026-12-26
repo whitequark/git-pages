@@ -378,7 +378,7 @@ func CompressFiles(ctx context.Context, manifest *Manifest) {
 func PrepareManifest(ctx context.Context, site names.Site, manifest *Manifest) error {
 	// Parse Netlify-style `_redirects`.
 	if err := ProcessRedirectsFile(ctx, site.Project, manifest); err != nil {
-		logc.Printf(ctx, "redirects err: %s\n", err)
+		logc.Warnf(ctx, "redirects err: %s\n", err)
 	} else if len(manifest.Redirects) > 0 {
 		logc.Printf(ctx, "redirects ok: %d rules\n", len(manifest.Redirects))
 	}
@@ -388,7 +388,7 @@ func PrepareManifest(ctx context.Context, site names.Site, manifest *Manifest) e
 
 	// Parse Netlify-style `_headers`.
 	if err := ProcessHeadersFile(ctx, manifest); err != nil {
-		logc.Printf(ctx, "headers err: %s\n", err)
+		logc.Warnf(ctx, "headers err: %s\n", err)
 	} else if len(manifest.Headers) > 0 {
 		logc.Printf(ctx, "headers ok: %d rules\n", len(manifest.Headers))
 	}

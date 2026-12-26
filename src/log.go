@@ -53,6 +53,14 @@ func (l slogWithCtx) Println(ctx context.Context, v ...any) {
 	l.log(ctx, slog.LevelInfo, fmt.Sprintln(v...))
 }
 
+func (l slogWithCtx) Warnf(ctx context.Context, format string, v ...any) {
+	l.log(ctx, slog.LevelWarn, fmt.Sprintf(format, v...))
+}
+
+func (l slogWithCtx) Warnln(ctx context.Context, v ...any) {
+	l.log(ctx, slog.LevelWarn, fmt.Sprintln(v...))
+}
+
 func (l slogWithCtx) Fatalf(ctx context.Context, format string, v ...any) {
 	l.log(ctx, slog.LevelError, fmt.Sprintf(format, v...))
 	os.Exit(1)
