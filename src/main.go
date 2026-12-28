@@ -221,7 +221,7 @@ func usage() {
 	fmt.Fprintf(os.Stderr, "(info)   "+
 		"git-pages {-version|-print-config-env-vars|-print-config}\n")
 	fmt.Fprintf(os.Stderr, "(debug)  "+
-		"git-pages {-list-blobs|-list-manifests}\n")
+		"git-pages {-list-blobs|-list-manifests [<domain>...]}\n")
 	fmt.Fprintf(os.Stderr, "(debug)  "+
 		"git-pages {-get-blob|-get-manifest|-get-archive} <ref> [file]\n")
 	fmt.Fprintf(os.Stderr, "(admin)  "+
@@ -256,9 +256,9 @@ func Main(versionInfo string) {
 	printConfig := flag.Bool("print-config", false,
 		"print configuration as JSON and exit")
 	listBlobs := flag.Bool("list-blobs", false,
-		"enumerate every blob with its metadata")
+		"enumerate all blobs and their metadata")
 	listManifests := flag.Bool("list-manifests", false,
-		"enumerate every manifest with its metadata")
+		"enumerate manifests and their metadata, filtered by <domain>... if specified")
 	getBlob := flag.String("get-blob", "",
 		"write contents of `blob` ('sha256-xxxxxxx...xxx')")
 	getManifest := flag.String("get-manifest", "",
@@ -428,10 +428,35 @@ func Main(versionInfo string) {
 		}
 
 	case *listManifests:
+		filterDomains := []names.Domain{}
+		for _, arg := range flag.Args() {
+			filterDomains = append(filterDomains, domainArg(arg))
+		}
+
+		filterFunc := func(metadata *ManifestMetadata) bool {
+			if len(filterDomains) == 0 {
+				return true
+			} else {
+				if site, err := names.ParseSite(metadata.Name.String()); err != nil {
+					logc.Fatalln(ctx, err)
+				} else {
+					for _, filterDomain := range filterDomains {
+						if site.Domain.IsSubdomainOf(filterDomain) {
+							return true
+						}
+					}
+				}
+				return false
+			}
+		}
+
 		for item, err := range backend.GetAllManifests(ctx) {
 			metadata, manifest := item.Splat()
 			if err != nil {
 				logc.Fatalln(ctx, err)
+			}
+			if !filterFunc(metadata) {
+				continue
 			}
 			parts := []string{}
 			if manifest.ExpiresAt != nil {
