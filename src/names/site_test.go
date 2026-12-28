@@ -27,3 +27,20 @@ func TestSiteProperties(t *testing.T) {
 	checkEq(t, Site{Domain{"example.org"}, Project{"foo"}}.String(), "example.org/foo")
 	checkEq(t, Site{Domain{"example.org"}, IndexProject}.String(), "example.org/.index")
 }
+
+func TestCompareSite(t *testing.T) {
+	checkEq(t,
+		CompareSite(
+			Site{Domain{"example1.org"}, Project{"a"}},
+			Site{Domain{"example1.org"}, Project{"b"}},
+		),
+		-1,
+	)
+	checkEq(t,
+		CompareSite(
+			Site{Domain{"example1.org"}, Project{"b"}},
+			Site{Domain{"example2.org"}, Project{"a"}},
+		),
+		-1,
+	)
+}
