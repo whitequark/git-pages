@@ -6,7 +6,6 @@ import (
 	"fmt"
 	"io"
 	"iter"
-	"strings"
 	"time"
 
 	"codeberg.org/git-pages/git-pages/src/names"
@@ -17,18 +16,6 @@ var ErrPreconditionFailed = errors.New("precondition failed")
 var ErrWriteConflict = errors.New("write conflict")
 var ErrDomainFrozen = errors.New("domain administratively frozen")
 
-func splitBlobName(name string) []string {
-	if algo, hash, found := strings.Cut(name, "-"); found {
-		return []string{algo, hash[0:2], hash[2:4], hash[4:]}
-	} else {
-		panic("malformed blob name")
-	}
-}
-
-func joinBlobName(parts []string) string {
-	return fmt.Sprintf("%s-%s", parts[0], strings.Join(parts[1:], ""))
-}
-
 type BackendFeature string
 
 const (
@@ -36,7 +23,7 @@ const (
 )
 
 type BlobMetadata struct {
-	Name         string
+	Name         names.Blob
 	Size         int64
 	LastModified time.Time
 }
@@ -88,17 +75,17 @@ type Backend interface {
 	EnableFeature(ctx context.Context, feature BackendFeature) error
 
 	// Retrieve a blob. Returns `reader, size, mtime, err`.
-	GetBlob(ctx context.Context, name string) (
+	GetBlob(ctx context.Context, name names.Blob) (
 		reader io.ReadSeeker, metadata BlobMetadata, err error,
 	)
 
 	// Store a blob. If a blob called `name` already exists, this function returns `nil` without
 	// regards to the old or new contents. It is expected that blobs are content-addressed, i.e.
 	// the `name` contains a cryptographic hash of `data`, but the backend is ignorant of this.
-	PutBlob(ctx context.Context, name string, data []byte) error
+	PutBlob(ctx context.Context, name names.Blob, data []byte) error
 
 	// Delete a blob. This is an unconditional operation that can break integrity of manifests.
-	DeleteBlob(ctx context.Context, name string) error
+	DeleteBlob(ctx context.Context, name names.Blob) error
 
 	// Iterate through all blobs. Whether blobs that are newly added during iteration will appear
 	// in the results is unspecified.

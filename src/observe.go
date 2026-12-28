@@ -216,7 +216,7 @@ func (backend *observedBackend) EnableFeature(ctx context.Context, feature Backe
 }
 
 func (backend *observedBackend) GetBlob(
-	ctx context.Context, name string,
+	ctx context.Context, name names.Blob,
 ) (
 	reader io.ReadSeeker, metadata BlobMetadata, err error,
 ) {
@@ -230,7 +230,7 @@ func (backend *observedBackend) GetBlob(
 	return
 }
 
-func (backend *observedBackend) PutBlob(ctx context.Context, name string, data []byte) (err error) {
+func (backend *observedBackend) PutBlob(ctx context.Context, name names.Blob, data []byte) (err error) {
 	span, ctx := ObserveFunction(ctx, "PutBlob", "blob.name", name, "blob.size", len(data))
 	if err = backend.inner.PutBlob(ctx, name, data); err == nil {
 		blobsStoredCount.Inc()
@@ -240,7 +240,7 @@ func (backend *observedBackend) PutBlob(ctx context.Context, name string, data [
 	return
 }
 
-func (backend *observedBackend) DeleteBlob(ctx context.Context, name string) (err error) {
+func (backend *observedBackend) DeleteBlob(ctx context.Context, name names.Blob) (err error) {
 	span, ctx := ObserveFunction(ctx, "DeleteBlob", "blob.name", name)
 	err = backend.inner.DeleteBlob(ctx, name)
 	span.Finish()

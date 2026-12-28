@@ -385,15 +385,18 @@ func getPage(w http.ResponseWriter, r *http.Request) error {
 				w.WriteHeader(http.StatusNotModified)
 				return nil
 			} else {
-				var metadata BlobMetadata
-				reader, metadata, err = backend.GetBlob(r.Context(), string(entry.Data))
+				var blobName names.Blob
+				var blobMetadata BlobMetadata
+				if blobName, err = names.ParseBlob(string(entry.Data)); err == nil {
+					reader, blobMetadata, err = backend.GetBlob(r.Context(), blobName)
+				}
 				if err != nil {
 					ObserveError(err) // all storage errors must be reported
 					w.WriteHeader(http.StatusInternalServerError)
 					fmt.Fprintf(w, "internal server error: %s\n", err)
 					return err
 				}
-				mtime = metadata.LastModified
+				mtime = blobMetadata.LastModified
 				w.Header().Set("ETag", etag)
 			}
 		} else if entry.GetType() == Type_Directory {

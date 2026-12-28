@@ -5,7 +5,6 @@ package git_pages
 import (
 	"bytes"
 	"context"
-	"crypto/sha256"
 	"errors"
 	"fmt"
 	"io"
@@ -220,7 +219,11 @@ func GetEntryContents(ctx context.Context, entry *Entry) (data []byte, err error
 	case Type_InlineFile:
 		data = entry.GetData()
 	case Type_ExternalFile:
-		reader, _, err := backend.GetBlob(ctx, string(entry.GetData()))
+		blobName, err := names.ParseBlob(string(entry.Data))
+		if err != nil {
+			return nil, err
+		}
+		reader, _, err := backend.GetBlob(ctx, blobName)
 		if err != nil {
 			return nil, err
 		}
@@ -428,12 +431,11 @@ func StoreManifest(
 		cannotBeInlined := entry.GetType() == Type_InlineFile &&
 			entry.GetCompressedSize() > int64(config.Limits.MaxInlineFileSize.Bytes())
 		if cannotBeInlined {
-			dataHash := sha256.Sum256(entry.Data)
 			extManifest.Contents[name] = &Entry{
 				Type:           Type_ExternalFile.Enum(),
 				OriginalSize:   entry.OriginalSize,
 				CompressedSize: entry.CompressedSize,
-				Data:           fmt.Appendf(nil, "sha256-%x", dataHash),
+				Data:           []byte(names.HashBlobData(entry.Data).String()),
 				Transform:      entry.Transform,
 				ContentType:    entry.ContentType,
 				GitHash:        entry.GitHash,
@@ -488,7 +490,8 @@ func StoreManifest(
 			putBlobSemaphore <- struct{}{} // acquire (and maybe block)
 			wg.Go(func() {
 				defer func() { <-putBlobSemaphore }() // release
-				err := backend.PutBlob(ctx, string(entry.Data), manifest.Contents[name].Data)
+				blobName, _ := names.ParseBlob(string(entry.Data))
+				err := backend.PutBlob(ctx, blobName, manifest.Contents[name].Data)
 				if err != nil {
 					ch <- fmt.Errorf("put blob %s: %w", name, err)
 				}

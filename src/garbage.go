@@ -4,14 +4,15 @@ import (
 	"context"
 	"fmt"
 
+	"codeberg.org/git-pages/git-pages/src/names"
 	"github.com/c2h5oh/datasize"
 )
 
 func TraceGarbage(ctx context.Context) error {
-	allBlobs := map[string]int64{}
-	liveBlobs := map[string]int64{}
+	allBlobs := map[names.Blob]int64{}
+	liveBlobs := map[names.Blob]int64{}
 
-	reduceBlobs := func(data map[string]int64) (items, total int64) {
+	reduceBlobs := func(data map[names.Blob]int64) (items, total int64) {
 		for _, value := range data {
 			items += 1
 			total += value
@@ -22,7 +23,11 @@ func TraceGarbage(ctx context.Context) error {
 	traceManifest := func(manifestKind string, manifestName string, manifest *Manifest) {
 		for _, entry := range manifest.GetContents() {
 			if entry.GetType() == Type_ExternalFile {
-				blobName := string(entry.Data)
+				blobName, err := names.ParseBlob(string(entry.Data))
+				if err != nil {
+					logc.Warnf(ctx, "trace err: %s/%s: malformed blob name %s",
+						manifestKind, manifestName, blobName)
+				}
 				if size, ok := allBlobs[blobName]; ok {
 					liveBlobs[blobName] = size
 				} else {

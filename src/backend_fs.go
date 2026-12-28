@@ -119,11 +119,11 @@ func (fs *FSBackend) EnableFeature(ctx context.Context, feature BackendFeature) 
 }
 
 func (fs *FSBackend) GetBlob(
-	ctx context.Context, name string,
+	ctx context.Context, name names.Blob,
 ) (
 	reader io.ReadSeeker, metadata BlobMetadata, err error,
 ) {
-	blobPath := filepath.Join(splitBlobName(name)...)
+	blobPath := name.Path()
 	stat, err := fs.blobRoot.Stat(blobPath)
 	if errors.Is(err, os.ErrNotExist) {
 		err = fmt.Errorf("%w: %s", ErrObjectNotFound, err.(*os.PathError).Path)
@@ -140,8 +140,8 @@ func (fs *FSBackend) GetBlob(
 	return file, BlobMetadata{name, int64(stat.Size()), stat.ModTime()}, nil
 }
 
-func (fs *FSBackend) PutBlob(ctx context.Context, name string, data []byte) error {
-	blobPath := filepath.Join(splitBlobName(name)...)
+func (fs *FSBackend) PutBlob(ctx context.Context, name names.Blob, data []byte) error {
+	blobPath := name.Path()
 	blobDir := filepath.Dir(blobPath)
 
 	if _, err := fs.blobRoot.Stat(blobPath); err == nil {
@@ -186,9 +186,8 @@ again:
 	return nil
 }
 
-func (fs *FSBackend) DeleteBlob(ctx context.Context, name string) error {
-	blobPath := filepath.Join(splitBlobName(name)...)
-	return fs.blobRoot.Remove(blobPath)
+func (fs *FSBackend) DeleteBlob(ctx context.Context, name names.Blob) error {
+	return fs.blobRoot.Remove(name.Path())
 }
 
 func (fs *FSBackend) EnumerateBlobs(ctx context.Context) iter.Seq2[BlobMetadata, error] {
@@ -205,9 +204,11 @@ func (fs *FSBackend) EnumerateBlobs(ctx context.Context) iter.Seq2[BlobMetadata,
 					// report error
 				} else if strings.HasPrefix(path, ".tmp") {
 					// temporary
+				} else if name, err := names.ParseBlobPath(path); err != nil {
+					// report error
 				} else {
 					// report blob
-					metadata.Name = joinBlobName(strings.Split(path, "/"))
+					metadata.Name = name
 					metadata.Size = info.Size()
 					metadata.LastModified = info.ModTime()
 				}

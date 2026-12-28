@@ -8,7 +8,6 @@ import (
 	"io"
 	"iter"
 	"net/http"
-	"path"
 	"strings"
 	"sync"
 	"time"
@@ -114,7 +113,7 @@ func (c *CachedManifest) Weight() uint32 { return c.weight }
 type S3Backend struct {
 	client       *minio.Client
 	bucket       string
-	blobCache    *observedCache[string, *CachedBlob]
+	blobCache    *observedCache[names.Blob, *CachedBlob]
 	siteCache    *observedCache[names.Site, *CachedManifest]
 	featureCache *otter.Cache[BackendFeature, bool]
 }
@@ -209,7 +208,7 @@ func NewS3Backend(ctx context.Context, config *S3StorageConfig) (*S3Backend, err
 		EvictionWeightCounter: blobCacheEvictionsBytes,
 	}
 	blobCache, err := newObservedCache(makeCacheOptions(&config.BlobCache,
-		func(key string, value *CachedBlob) uint32 { return uint32(len(value.blob)) }),
+		func(key names.Blob, value *CachedBlob) uint32 { return uint32(len(value.blob)) }),
 		blobCacheMetrics)
 	if err != nil {
 		return nil, err
@@ -241,8 +240,8 @@ func (s3 *S3Backend) Backend() Backend {
 	return s3
 }
 
-func blobObjectName(name string) string {
-	return fmt.Sprintf("blob/%s", path.Join(splitBlobName(name)...))
+func blobObjectName(name names.Blob) string {
+	return fmt.Sprintf("blob/%s", name.Path())
 }
 
 func storeFeatureObjectName(feature BackendFeature) string {
@@ -282,11 +281,11 @@ func (s3 *S3Backend) EnableFeature(ctx context.Context, feature BackendFeature) 
 }
 
 func (s3 *S3Backend) GetBlob(
-	ctx context.Context, name string,
+	ctx context.Context, name names.Blob,
 ) (
 	reader io.ReadSeeker, metadata BlobMetadata, err error,
 ) {
-	loader := func(ctx context.Context, name string) (*CachedBlob, error) {
+	loader := func(ctx context.Context, name names.Blob) (*CachedBlob, error) {
 		logc.Printf(ctx, "s3: get blob %s\n", name)
 
 		startTime := time.Now()
@@ -316,7 +315,7 @@ func (s3 *S3Backend) GetBlob(
 		return &CachedBlob{data, stat.LastModified}, nil
 	}
 
-	observer := func(ctx context.Context, name string) (*CachedBlob, error) {
+	observer := func(ctx context.Context, name names.Blob) (*CachedBlob, error) {
 		cached, err := loader(ctx, name)
 		code := "OK"
 		if errResp, ok := err.(minio.ErrorResponse); ok {
@@ -327,7 +326,7 @@ func (s3 *S3Backend) GetBlob(
 	}
 
 	var cached *CachedBlob
-	cached, err = s3.blobCache.Get(ctx, name, otter.LoaderFunc[string, *CachedBlob](observer))
+	cached, err = s3.blobCache.Get(ctx, name, otter.LoaderFunc[names.Blob, *CachedBlob](observer))
 	if err != nil {
 		if errResp := minio.ToErrorResponse(err); errResp.Code == "NoSuchKey" {
 			err = fmt.Errorf("%w: %s", ErrObjectNotFound, errResp.Key)
@@ -341,7 +340,7 @@ func (s3 *S3Backend) GetBlob(
 	return
 }
 
-func (s3 *S3Backend) PutBlob(ctx context.Context, name string, data []byte) error {
+func (s3 *S3Backend) PutBlob(ctx context.Context, name names.Blob, data []byte) error {
 	logc.Printf(ctx, "s3: put blob %s (%s)\n", name, datasize.ByteSize(len(data)).HumanReadable())
 
 	_, err := s3.client.StatObject(ctx, s3.bucket, blobObjectName(name),
@@ -369,7 +368,7 @@ func (s3 *S3Backend) PutBlob(ctx context.Context, name string, data []byte) erro
 	}
 }
 
-func (s3 *S3Backend) DeleteBlob(ctx context.Context, name string) error {
+func (s3 *S3Backend) DeleteBlob(ctx context.Context, name names.Blob) error {
 	logc.Printf(ctx, "s3: delete blob %s\n", name)
 
 	return s3.client.RemoveObject(ctx, s3.bucket, blobObjectName(name),
@@ -394,8 +393,8 @@ func (s3 *S3Backend) EnumerateBlobs(ctx context.Context) iter.Seq2[BlobMetadata,
 				key := strings.TrimPrefix(object.Key, prefix)
 				if strings.HasSuffix(key, "/") {
 					continue // directory; skip
-				} else {
-					metadata.Name = joinBlobName(strings.Split(key, "/"))
+				} else if name, err := names.ParseBlobPath(key); err == nil {
+					metadata.Name = name
 					metadata.Size = object.Size
 					metadata.LastModified = object.LastModified
 				}

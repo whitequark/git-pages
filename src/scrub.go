@@ -2,12 +2,10 @@ package git_pages
 
 import (
 	"context"
-	"crypto/sha256"
 	"errors"
 	"fmt"
 	"io"
 	"net/http"
-	"strings"
 	"time"
 
 	"codeberg.org/git-pages/git-pages/src/names"
@@ -49,7 +47,7 @@ func createPlaceholderAuditRecord(ctx context.Context, id AuditID) *AuditRecord 
 }
 
 type blobIndex struct {
-	nameSet map[string]struct{}
+	nameSet map[names.Blob]struct{}
 	refTime time.Time
 }
 
@@ -65,7 +63,7 @@ type blobIndex struct {
 const clockSkewTolerance time.Duration = 60 * time.Minute
 
 func createBlobIndex() *blobIndex {
-	return &blobIndex{nameSet: map[string]struct{}{}, refTime: time.Now()}
+	return &blobIndex{nameSet: map[names.Blob]struct{}{}, refTime: time.Now()}
 }
 
 func (index *blobIndex) IsFresh(lastModified time.Time) bool {
@@ -76,7 +74,7 @@ func (index *blobIndex) Add(metadata BlobMetadata) {
 	index.nameSet[metadata.Name] = struct{}{}
 }
 
-func (index *blobIndex) Has(name string) bool {
+func (index *blobIndex) Has(name names.Blob) bool {
 	_, found := index.nameSet[name]
 	return found
 }
@@ -98,8 +96,12 @@ func hasDanglingBlobReferences(
 	hasDangling := false
 	for _, entry := range scrubManifest.Manifest.GetContents() {
 		if entry.GetType() == Type_ExternalFile {
-			blobName := string(entry.GetData())
-			if !blobIndex.Has(blobName) {
+			if blobName, err := names.ParseBlob(string(entry.Data)); err != nil {
+				logc.Printf(ctx, "scrub fix: %s: malformed reference %s\n",
+					scrubManifest.ObjectName, string(entry.Data))
+				hasDangling = true
+				// Continue printing dangling reference names.
+			} else if !blobIndex.Has(blobName) {
 				logc.Printf(ctx, "scrub fix: %s: dangling reference %s\n",
 					scrubManifest.ObjectName, blobName)
 				hasDangling = true
@@ -141,22 +143,18 @@ func ScrubStorage(ctx context.Context, dryRun bool) (bool, error) {
 			return false, fmt.Errorf("scrub err: %w", err)
 		}
 
-		if blobHash, ok := strings.CutPrefix(metadata.Name, "sha256-"); ok {
-			if blobHash != fmt.Sprintf("%x", sha256.Sum256(blobData)) {
-				logc.Printf(ctx, "scrub fix: blob hash mismatch: %s\n", metadata.Name)
-				corruptedBlobs += 1
+		if names.HashBlobData(blobData) != metadata.Name {
+			logc.Printf(ctx, "scrub fix: blob hash mismatch: %s\n", metadata.Name)
+			corruptedBlobs += 1
 
-				if !dryRun {
-					err = backend.DeleteBlob(ctx, metadata.Name)
-					if err != nil {
-						return false, fmt.Errorf("scrub err: delete blob: %w", err)
-					}
+			if !dryRun {
+				err = backend.DeleteBlob(ctx, metadata.Name)
+				if err != nil {
+					return false, fmt.Errorf("scrub err: delete blob: %w", err)
 				}
-			} else {
-				blobIndex.Add(metadata)
 			}
 		} else {
-			return false, fmt.Errorf("scrub err: invalid blob name: %s", metadata.Name)
+			blobIndex.Add(metadata)
 		}
 	}
 

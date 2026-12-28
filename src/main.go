@@ -176,6 +176,14 @@ func serve(ctx context.Context, listener net.Listener, handler http.Handler) {
 	}
 }
 
+func blobArg(arg string) (blob names.Blob) {
+	var err error
+	if blob, err = names.ParseBlob(arg); err != nil {
+		logc.Fatalf(context.Background(), "invalid blob argument: %s\n", err)
+	}
+	return
+}
+
 func domainArg(arg string) (domain names.Domain) {
 	var err error
 	if domain, err = names.ParseDomain(arg, names.ParseDomainRelaxed); err != nil {
@@ -481,7 +489,7 @@ func Main(versionInfo string) {
 		}
 
 	case *getBlob != "":
-		reader, _, err := backend.GetBlob(ctx, *getBlob)
+		reader, _, err := backend.GetBlob(ctx, blobArg(*getBlob))
 		if err != nil {
 			logc.Fatalln(ctx, err)
 		}

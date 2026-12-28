@@ -5,6 +5,8 @@ import (
 	"context"
 	"fmt"
 	"io"
+
+	"codeberg.org/git-pages/git-pages/src/names"
 )
 
 type Flusher interface {
@@ -64,10 +66,15 @@ func CollectTar(
 			err = appendFile(&header, entry.GetData(), entry.GetTransform())
 
 		case Type_ExternalFile:
+			var blobName names.Blob
 			var blobReader io.Reader
 			var blobMetadata BlobMetadata
 			var blobData []byte
-			blobReader, blobMetadata, err = backend.GetBlob(context, string(entry.Data))
+			blobName, err = names.ParseBlob(string(entry.Data))
+			if err != nil {
+				return
+			}
+			blobReader, blobMetadata, err = backend.GetBlob(context, blobName)
 			if err != nil {
 				return
 			}
