@@ -1,6 +1,7 @@
 package names
 
 import (
+	"cmp"
 	"fmt"
 	"slices"
 	"strings"
@@ -32,6 +33,20 @@ func (d Domain) MustValid() Domain {
 // String returns the normalized domain name.
 func (d Domain) String() string {
 	return d.MustValid().name
+}
+
+// DomainFromLabels is the inverse of Labels.
+func DomainFromLabels(labels []string) Domain {
+	labels = slices.Clone(labels)
+	slices.Reverse(labels)
+	return Domain{strings.Join(labels, ".")}
+}
+
+// Labels returns the labels (dot separated parts) of a domain name in the reverse order.
+func (d Domain) Labels() []string {
+	labels := strings.Split(d.MustValid().name, ".")
+	slices.Reverse(labels)
+	return labels
 }
 
 var idnaProfile = idna.New(idna.MapForLookup(), idna.BidiRule())
@@ -80,14 +95,19 @@ func ParseDomain(name string, mode ParseDomainMode) (Domain, error) {
 }
 
 func (d Domain) EffectiveTLDPlusOne(extraSuffixes []Domain) Domain {
-	domainParts := strings.Split(d.name, ".")
+	// Match longer suffixes before shorter suffixes.
+	extraSuffixes = slices.SortedFunc(slices.Values(extraSuffixes), func(a Domain, b Domain) int {
+		return -cmp.Compare(len(a.Labels()), len(b.Labels()))
+	})
+
+	domainParts := d.Labels()
 	for _, suffix := range extraSuffixes {
-		suffixParts := strings.Split(suffix.name, ".")
+		suffixParts := suffix.Labels()
 		if len(domainParts) < len(suffixParts)+1 {
 			continue
 		}
-		if slices.Equal(domainParts[len(domainParts)-len(suffixParts):], suffixParts) {
-			return Domain{strings.Join(domainParts[len(domainParts)-len(suffixParts)-1:], ".")}
+		if slices.Equal(domainParts[:len(suffixParts)], suffixParts) {
+			return DomainFromLabels(domainParts[:len(suffixParts)+1])
 		}
 	}
 

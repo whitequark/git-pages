@@ -4,6 +4,8 @@ import (
 	"errors"
 	"fmt"
 	"testing"
+
+	"github.com/stretchr/testify/assert"
 )
 
 func checkDomainParseOk(t *testing.T, mode ParseDomainMode, value string, expect string) {
@@ -60,6 +62,17 @@ func TestDomainProperties(t *testing.T) {
 	checkPanic(t, func() string { return Domain{}.String() })
 	checkEq(t, Domain{"example.org"}.String(), "example.org")
 
+	checkEq(t, Domain{"example.org"}.IsSubdomainOf(Domain{"example.org"}), true)
+	checkEq(t, Domain{"meow.example.org"}.IsSubdomainOf(Domain{"example.org"}), true)
+	checkEq(t, Domain{"example.com"}.IsSubdomainOf(Domain{"example.org"}), false)
+
+	assert.Equal(t, Domain{"example.org"}.Labels(), []string{"org", "example"})
+	assert.Equal(t, DomainFromLabels([]string{"org", "example"}), Domain{"example.org"})
+	assert.Equal(t, Domain{"meow.example.org"}.Labels(), []string{"org", "example", "meow"})
+	assert.Equal(t, DomainFromLabels([]string{"org", "example", "meow"}), Domain{"meow.example.org"})
+}
+
+func TestEffectiveTLDPlusOne(t *testing.T) {
 	checkEq(t, Domain{"example.org"}.EffectiveTLDPlusOne([]Domain{}).String(),
 		"example.org")
 	checkEq(t, Domain{"foo.example.org"}.EffectiveTLDPlusOne([]Domain{}).String(),
@@ -72,7 +85,17 @@ func TestDomainProperties(t *testing.T) {
 	checkEq(t, Domain{"codeberg.page"}.EffectiveTLDPlusOne([]Domain{}).String(),
 		"codeberg.page")
 
-	checkEq(t, Domain{"example.org"}.IsSubdomainOf(Domain{"example.org"}), true)
-	checkEq(t, Domain{"meow.example.org"}.IsSubdomainOf(Domain{"example.org"}), true)
-	checkEq(t, Domain{"example.com"}.IsSubdomainOf(Domain{"example.org"}), false)
+	extraSuffixes := []Domain{Domain{"codeberg.page"}, Domain{"preview.codeberg.page"}}
+	checkEq(t, Domain{"codeberg.page"}.EffectiveTLDPlusOne(extraSuffixes).String(),
+		"codeberg.page")
+	checkEq(t, Domain{"preview.codeberg.page"}.EffectiveTLDPlusOne(extraSuffixes).String(),
+		"preview.codeberg.page")
+	checkEq(t, Domain{"meow.codeberg.page"}.EffectiveTLDPlusOne(extraSuffixes).String(),
+		"meow.codeberg.page")
+	checkEq(t, Domain{"sub.meow.codeberg.page"}.EffectiveTLDPlusOne(extraSuffixes).String(),
+		"meow.codeberg.page")
+	checkEq(t, Domain{"meow.preview.codeberg.page"}.EffectiveTLDPlusOne(extraSuffixes).String(),
+		"meow.preview.codeberg.page")
+	checkEq(t, Domain{"sub.meow.preview.codeberg.page"}.EffectiveTLDPlusOne(extraSuffixes).String(),
+		"meow.preview.codeberg.page")
 }
