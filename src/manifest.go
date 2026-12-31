@@ -137,8 +137,8 @@ func NewManifestEntry(type_ Type, data []byte) *Entry {
 	if data != nil {
 		entry.Data = data
 		entry.Transform = Transform_Identity.Enum()
-		entry.OriginalSize = new(int64(len(data)))
-		entry.CompressedSize = new(int64(len(data)))
+		entry.OriginalSize = new(uint64(len(data)))
+		entry.TransformedSize = new(uint64(len(data)))
 
 		if type_ == Type_InlineFile {
 			// Fill in `git_hash` even for files not originating from git using the SHA256 algorithm;
@@ -180,8 +180,8 @@ func AddDirectory(manifest *Manifest, dirName string) *Entry {
 func AddProblem(manifest *Manifest, pathName, format string, args ...any) error {
 	cause := fmt.Sprintf(format, args...)
 	manifest.Problems = append(manifest.Problems, &Problem{
-		Path:  new(pathName),
-		Cause: new(cause),
+		Context: new(pathName),
+		Cause:   new(cause),
 	})
 	return fmt.Errorf("%s: %s", pathName, cause)
 }
@@ -268,7 +268,7 @@ func GetProblemReport(problems []*Problem) []string {
 	var report []string
 	for _, problem := range problems {
 		report = append(report,
-			fmt.Sprintf("/%s: %s", problem.GetPath(), problem.GetCause()))
+			fmt.Sprintf("/%s: %s", problem.GetContext(), problem.GetCause()))
 	}
 	return report
 }
@@ -339,8 +339,8 @@ func CompressFiles(ctx context.Context, manifest *Manifest) {
 	span, _ := ObserveFunction(ctx, "CompressFiles")
 	defer span.Finish()
 
-	var originalSize int64
-	var compressedSize int64
+	var originalSize uint64
+	var compressedSize uint64
 	for _, entry := range manifest.Contents {
 		if entry.GetType() == Type_InlineFile && entry.GetTransform() == Transform_Identity {
 			mediaType := getMediaType(entry.GetContentType())
@@ -349,14 +349,14 @@ func CompressFiles(ctx context.Context, manifest *Manifest) {
 			}
 			compressedData := zstdEncoder.EncodeAll(entry.GetData(),
 				make([]byte, 0, entry.GetOriginalSize()))
-			if int64(len(compressedData)) < entry.GetOriginalSize() {
+			if uint64(len(compressedData)) < entry.GetOriginalSize() {
 				entry.Data = compressedData
 				entry.Transform = Transform_Zstd.Enum()
-				entry.CompressedSize = new(int64(len(entry.Data)))
+				entry.TransformedSize = new(uint64(len(entry.Data)))
 			}
 		}
 		originalSize += entry.GetOriginalSize()
-		compressedSize += entry.GetCompressedSize()
+		compressedSize += entry.GetTransformedSize()
 	}
 	manifest.OriginalSize = new(originalSize)
 	manifest.CompressedSize = new(compressedSize)
@@ -427,16 +427,16 @@ func StoreManifest(
 	extManifest.Contents = make(map[string]*Entry)
 	for name, entry := range manifest.Contents {
 		cannotBeInlined := entry.GetType() == Type_InlineFile &&
-			entry.GetCompressedSize() > int64(config.Limits.MaxInlineFileSize.Bytes())
+			entry.GetTransformedSize() > uint64(config.Limits.MaxInlineFileSize.Bytes())
 		if cannotBeInlined {
 			extManifest.Contents[name] = &Entry{
-				Type:           Type_ExternalFile.Enum(),
-				OriginalSize:   entry.OriginalSize,
-				CompressedSize: entry.CompressedSize,
-				Data:           []byte(names.HashBlobData(entry.Data).String()),
-				Transform:      entry.Transform,
-				ContentType:    entry.ContentType,
-				GitHash:        entry.GitHash,
+				Type:            Type_ExternalFile.Enum(),
+				OriginalSize:    entry.OriginalSize,
+				TransformedSize: entry.TransformedSize,
+				Data:            []byte(names.HashBlobData(entry.Data).String()),
+				Transform:       entry.Transform,
+				ContentType:     entry.ContentType,
+				GitHash:         entry.GitHash,
 			}
 		} else {
 			extManifest.Contents[name] = entry
@@ -444,12 +444,12 @@ func StoreManifest(
 	}
 
 	// Compute the total and deduplicated storage size.
-	totalSize := int64(0)
-	blobSizes := map[string]int64{}
+	totalSize := uint64(0)
+	blobSizes := map[string]uint64{}
 	for _, entry := range extManifest.Contents {
 		totalSize += entry.GetOriginalSize()
 		if entry.GetType() == Type_ExternalFile {
-			blobSizes[string(entry.Data)] = entry.GetCompressedSize()
+			blobSizes[string(entry.Data)] = entry.GetTransformedSize()
 		}
 	}
 	if uint64(totalSize) > config.Limits.MaxSiteSize.Bytes() {
@@ -459,7 +459,7 @@ func StoreManifest(
 			config.Limits.MaxSiteSize.HR(),
 		)
 	}
-	extManifest.StoredSize = proto.Int64(0)
+	extManifest.StoredSize = new(uint64(0))
 	for _, blobSize := range blobSizes {
 		*extManifest.StoredSize += blobSize
 	}

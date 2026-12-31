@@ -37,7 +37,7 @@ func createPlaceholderManifest(ctx context.Context, site names.Site) *Manifest {
 
 func createPlaceholderAuditRecord(ctx context.Context, id AuditID) *AuditRecord {
 	record := &AuditRecord{Event: AuditEvent_CorruptedEvent.Enum()}
-	record.Id = new(int64(id))
+	record.Id = new(uint64(id))
 	record.Timestamp = timestamppb.Now()
 	record.Principal = GetPrincipal(ctx)
 	if reason := GetReason(ctx); reason != nil && *reason != "" {

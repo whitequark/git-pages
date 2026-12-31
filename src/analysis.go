@@ -11,21 +11,21 @@ import (
 type StorageSize struct {
 	Domain string `json:"domain"`
 	// Size of live storage for the current versions of sites.
-	CurrentSize int64 `json:"currentSize"`
+	CurrentSize uint64 `json:"currentSize"`
 	// Size of live blobs (only) for the current version of sites.
-	CurrentBlobSize int64 `json:"-"`
+	CurrentBlobSize uint64 `json:"-"`
 	// Size of live storage for the non-current versions of sites in audit records.
-	NonCurrentSize int64 `json:"nonCurrentSize"`
+	NonCurrentSize uint64 `json:"nonCurrentSize"`
 	// Total size of live storage for this domain.
-	TotalSize int64 `json:"totalSize"`
+	TotalSize uint64 `json:"totalSize"`
 }
 
 func AnalyzeStorage(ctx context.Context) ([]*StorageSize, error) {
 	type storageData struct {
-		siteManifests int64
-		siteBlobs     map[string]int64
-		auditRecords  int64
-		auditBlobs    map[string]int64
+		siteManifests uint64
+		siteBlobs     map[string]uint64
+		auditRecords  uint64
+		auditBlobs    map[string]uint64
 	}
 
 	thickStats := map[names.Domain]*storageData{}
@@ -47,8 +47,8 @@ func AnalyzeStorage(ctx context.Context) ([]*StorageSize, error) {
 		}
 		if _, found := thickStats[domain]; !found {
 			thickStats[domain] = &storageData{
-				siteBlobs:  map[string]int64{},
-				auditBlobs: map[string]int64{},
+				siteBlobs:  map[string]uint64{},
+				auditBlobs: map[string]uint64{},
 			}
 		}
 		return thickStats[domain]
@@ -63,11 +63,11 @@ func AnalyzeStorage(ctx context.Context) ([]*StorageSize, error) {
 			return nil, fmt.Errorf("analyze err: %w", err)
 		}
 		stats := getStats(metadata.Name.Domain)
-		stats.siteManifests += metadata.Size
-		totalStats.siteManifests += metadata.Size
+		stats.siteManifests += uint64(metadata.Size)
+		totalStats.siteManifests += uint64(metadata.Size)
 		for _, entry := range manifest.GetContents() {
 			if entry.GetType() == Type_ExternalFile {
-				blobName, blobSize := string(entry.Data), entry.GetCompressedSize()
+				blobName, blobSize := string(entry.Data), entry.GetTransformedSize()
 				stats.siteBlobs[blobName] = blobSize
 				totalStats.siteBlobs[blobName] = blobSize
 			}
@@ -82,7 +82,7 @@ func AnalyzeStorage(ctx context.Context) ([]*StorageSize, error) {
 		}
 		domain := Must(names.ParseDomain(record.GetDomain(), names.ParseDomainRelaxed))
 		stats := getStats(domain)
-		recordSize := int64(len(EncodeAuditRecord(record)))
+		recordSize := uint64(len(EncodeAuditRecord(record)))
 		stats.auditRecords += recordSize
 		totalStats.auditRecords += recordSize
 		if record.Manifest == nil || IsAuditRecordDetached(record) {
@@ -90,11 +90,11 @@ func AnalyzeStorage(ctx context.Context) ([]*StorageSize, error) {
 		}
 		for _, entry := range record.Manifest.GetContents() {
 			if entry.GetType() == Type_ExternalFile {
-				blobName, blobSize := string(entry.Data), entry.GetCompressedSize()
+				blobName, blobSize := string(entry.Data), entry.GetTransformedSize()
 				if _, found := stats.siteBlobs[blobName]; found {
 					continue // already accounted for
 				}
-				stats.auditBlobs[blobName] = entry.GetCompressedSize()
+				stats.auditBlobs[blobName] = entry.GetTransformedSize()
 				totalStats.auditBlobs[blobName] = blobSize
 			}
 		}

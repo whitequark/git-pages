@@ -205,11 +205,13 @@ type Entry struct {
 	// Only present for `type == InlineFile` and `type == ExternalFile`.
 	// For transformed entries, refers to the pre-transformation (decompressed) size; otherwise
 	// equal to `compressed_size`.
-	OriginalSize *int64 `protobuf:"varint,7,opt,name=original_size,json=originalSize" json:"original_size,omitempty"`
+	OriginalSize *uint64 `protobuf:"varint,7,opt,name=original_size,json=originalSize" json:"original_size,omitempty"`
+	// Only present for `type == InlineFile` and `type == ExternalFile` that have been transformed.
+	Transform *Transform `protobuf:"varint,4,opt,name=transform,enum=Transform" json:"transform,omitempty"`
 	// Only present for `type == InlineFile` and `type == ExternalFile`.
 	// For transformed entries, refers to the post-transformation (compressed) size; otherwise
 	// equal to `original_size`.
-	CompressedSize *int64 `protobuf:"varint,2,opt,name=compressed_size,json=compressedSize" json:"compressed_size,omitempty"`
+	TransformedSize *uint64 `protobuf:"varint,2,opt,name=transformed_size,json=transformedSize" json:"transformed_size,omitempty"`
 	// Meaning depends on `type`:
 	//   - If `type == InlineFile`, contains file data.
 	//   - If `type == ExternalFile`, contains blob name (an otherwise unspecified
@@ -217,13 +219,11 @@ type Entry struct {
 	//   - If `type == Symlink`, contains link target.
 	//   - Otherwise not present.
 	Data []byte `protobuf:"bytes,3,opt,name=data" json:"data,omitempty"`
-	// Only present for `type == InlineFile` and `type == ExternalFile` that
-	// have been transformed.
-	Transform *Transform `protobuf:"varint,4,opt,name=transform,enum=Transform" json:"transform,omitempty"`
-	// Only present for `type == InlineFile` and `type == ExternalFile`.
-	// Currently, optional (not present on certain legacy manifests).
+	// Only present for `type == InlineFile` and `type == ExternalFile`, except legacy manifests.
+	// Used to ensure that the reported content type does not change if the implementation of
+	// content type sniffing changes.
 	ContentType *string `protobuf:"bytes,5,opt,name=content_type,json=contentType" json:"content_type,omitempty"`
-	// May be present for `type == InlineFile` and `type == ExternalFile`.
+	// Only present for `type == InlineFile` and `type == ExternalFile`, except legacy manifests.
 	// Used to reduce the amount of work being done during git checkouts.
 	// The type of hash used is determined by the length:
 	//   - 40 bytes: SHA1DC (as hex)
@@ -270,16 +270,23 @@ func (x *Entry) GetType() Type {
 	return Type_InvalidEntry
 }
 
-func (x *Entry) GetOriginalSize() int64 {
+func (x *Entry) GetOriginalSize() uint64 {
 	if x != nil && x.OriginalSize != nil {
 		return *x.OriginalSize
 	}
 	return 0
 }
 
-func (x *Entry) GetCompressedSize() int64 {
-	if x != nil && x.CompressedSize != nil {
-		return *x.CompressedSize
+func (x *Entry) GetTransform() Transform {
+	if x != nil && x.Transform != nil {
+		return *x.Transform
+	}
+	return Transform_Identity
+}
+
+func (x *Entry) GetTransformedSize() uint64 {
+	if x != nil && x.TransformedSize != nil {
+		return *x.TransformedSize
 	}
 	return 0
 }
@@ -289,13 +296,6 @@ func (x *Entry) GetData() []byte {
 		return x.Data
 	}
 	return nil
-}
-
-func (x *Entry) GetTransform() Transform {
-	if x != nil && x.Transform != nil {
-		return *x.Transform
-	}
-	return Transform_Identity
 }
 
 func (x *Entry) GetContentType() string {
@@ -592,9 +592,14 @@ func (x *BasicAuthRule) GetCredentials() []*BasicCredential {
 }
 
 type Problem struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	Path          *string                `protobuf:"bytes,1,opt,name=path" json:"path,omitempty"`
-	Cause         *string                `protobuf:"bytes,2,opt,name=cause" json:"cause,omitempty"`
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// One of:
+	//   - `/path` for problems associated with specific files
+	//   - `_redirects#N` for problems associated with specific `_redirects` file rules
+	//   - `_headers#N` for problems associated with specific `_headers` file rules
+	Context *string `protobuf:"bytes,1,opt,name=context" json:"context,omitempty"`
+	// Human-readable description of the cause.
+	Cause         *string `protobuf:"bytes,2,opt,name=cause" json:"cause,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -629,9 +634,9 @@ func (*Problem) Descriptor() ([]byte, []int) {
 	return file_schema_proto_rawDescGZIP(), []int{6}
 }
 
-func (x *Problem) GetPath() string {
-	if x != nil && x.Path != nil {
-		return *x.Path
+func (x *Problem) GetContext() string {
+	if x != nil && x.Context != nil {
+		return *x.Context
 	}
 	return ""
 }
@@ -653,9 +658,9 @@ type Manifest struct {
 	Comment *string `protobuf:"bytes,14,opt,name=comment" json:"comment,omitempty"`
 	// Site contents.
 	Contents       map[string]*Entry `protobuf:"bytes,4,rep,name=contents" json:"contents,omitempty" protobuf_key:"bytes,1,opt,name=key" protobuf_val:"bytes,2,opt,name=value"`
-	OriginalSize   *int64            `protobuf:"varint,10,opt,name=original_size,json=originalSize" json:"original_size,omitempty"`      // sum of each `entry.original_size`
-	CompressedSize *int64            `protobuf:"varint,5,opt,name=compressed_size,json=compressedSize" json:"compressed_size,omitempty"` // sum of each `entry.compressed_size`
-	StoredSize     *int64            `protobuf:"varint,8,opt,name=stored_size,json=storedSize" json:"stored_size,omitempty"`             // sum of deduplicated `entry.compressed_size` for external files only
+	OriginalSize   *uint64           `protobuf:"varint,10,opt,name=original_size,json=originalSize" json:"original_size,omitempty"`      // sum of each `entry.original_size`
+	CompressedSize *uint64           `protobuf:"varint,5,opt,name=compressed_size,json=compressedSize" json:"compressed_size,omitempty"` // sum of each `entry.compressed_size`
+	StoredSize     *uint64           `protobuf:"varint,8,opt,name=stored_size,json=storedSize" json:"stored_size,omitempty"`             // sum of deduplicated `entry.compressed_size` for external files only
 	// Netlify-style `_redirects` and `_headers` rules.
 	Redirects []*RedirectRule  `protobuf:"bytes,6,rep,name=redirects" json:"redirects,omitempty"`
 	Headers   []*HeaderRule    `protobuf:"bytes,9,rep,name=headers" json:"headers,omitempty"`
@@ -735,21 +740,21 @@ func (x *Manifest) GetContents() map[string]*Entry {
 	return nil
 }
 
-func (x *Manifest) GetOriginalSize() int64 {
+func (x *Manifest) GetOriginalSize() uint64 {
 	if x != nil && x.OriginalSize != nil {
 		return *x.OriginalSize
 	}
 	return 0
 }
 
-func (x *Manifest) GetCompressedSize() int64 {
+func (x *Manifest) GetCompressedSize() uint64 {
 	if x != nil && x.CompressedSize != nil {
 		return *x.CompressedSize
 	}
 	return 0
 }
 
-func (x *Manifest) GetStoredSize() int64 {
+func (x *Manifest) GetStoredSize() uint64 {
 	if x != nil && x.StoredSize != nil {
 		return *x.StoredSize
 	}
@@ -801,7 +806,7 @@ func (x *Manifest) GetCorrupted() bool {
 type AuditRecord struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	// Audit event metadata.
-	Id        *int64                 `protobuf:"varint,1,opt,name=id" json:"id,omitempty"`
+	Id        *uint64                `protobuf:"varint,1,opt,name=id" json:"id,omitempty"`
 	Timestamp *timestamppb.Timestamp `protobuf:"bytes,2,opt,name=timestamp" json:"timestamp,omitempty"`
 	Event     *AuditEvent            `protobuf:"varint,3,opt,name=event,enum=AuditEvent" json:"event,omitempty"`
 	Principal *Principal             `protobuf:"bytes,4,opt,name=principal" json:"principal,omitempty"`
@@ -845,7 +850,7 @@ func (*AuditRecord) Descriptor() ([]byte, []int) {
 	return file_schema_proto_rawDescGZIP(), []int{8}
 }
 
-func (x *AuditRecord) GetId() int64 {
+func (x *AuditRecord) GetId() uint64 {
 	if x != nil && x.Id != nil {
 		return *x.Id
 	}
@@ -1033,14 +1038,14 @@ var File_schema_proto protoreflect.FileDescriptor
 
 const file_schema_proto_rawDesc = "" +
 	"\n" +
-	"\fschema.proto\x1a\x1fgoogle/protobuf/timestamp.proto\"\xec\x01\n" +
+	"\fschema.proto\x1a\x1fgoogle/protobuf/timestamp.proto\"\xee\x01\n" +
 	"\x05Entry\x12\x19\n" +
 	"\x04type\x18\x01 \x01(\x0e2\x05.TypeR\x04type\x12#\n" +
-	"\roriginal_size\x18\a \x01(\x03R\foriginalSize\x12'\n" +
-	"\x0fcompressed_size\x18\x02 \x01(\x03R\x0ecompressedSize\x12\x12\n" +
-	"\x04data\x18\x03 \x01(\fR\x04data\x12(\n" +
+	"\roriginal_size\x18\a \x01(\x04R\foriginalSize\x12(\n" +
 	"\ttransform\x18\x04 \x01(\x0e2\n" +
-	".TransformR\ttransform\x12!\n" +
+	".TransformR\ttransform\x12)\n" +
+	"\x10transformed_size\x18\x02 \x01(\x04R\x0ftransformedSize\x12\x12\n" +
+	"\x04data\x18\x03 \x01(\fR\x04data\x12!\n" +
 	"\fcontent_type\x18\x05 \x01(\tR\vcontentType\x12\x19\n" +
 	"\bgit_hash\x18\x06 \x01(\tR\agitHash\"`\n" +
 	"\fRedirectRule\x12\x12\n" +
@@ -1061,9 +1066,9 @@ const file_schema_proto_rawDesc = "" +
 	"\bpassword\x18\x02 \x01(\tR\bpassword\"W\n" +
 	"\rBasicAuthRule\x12\x12\n" +
 	"\x04path\x18\x01 \x01(\tR\x04path\x122\n" +
-	"\vcredentials\x18\x02 \x03(\v2\x10.BasicCredentialR\vcredentials\"3\n" +
-	"\aProblem\x12\x12\n" +
-	"\x04path\x18\x01 \x01(\tR\x04path\x12\x14\n" +
+	"\vcredentials\x18\x02 \x03(\v2\x10.BasicCredentialR\vcredentials\"9\n" +
+	"\aProblem\x12\x18\n" +
+	"\acontext\x18\x01 \x01(\tR\acontext\x12\x14\n" +
 	"\x05cause\x18\x02 \x01(\tR\x05cause\"\xda\x04\n" +
 	"\bManifest\x12\x19\n" +
 	"\brepo_url\x18\x01 \x01(\tR\arepoUrl\x12\x16\n" +
@@ -1072,9 +1077,9 @@ const file_schema_proto_rawDesc = "" +
 	"\acomment\x18\x0e \x01(\tR\acomment\x123\n" +
 	"\bcontents\x18\x04 \x03(\v2\x17.Manifest.ContentsEntryR\bcontents\x12#\n" +
 	"\roriginal_size\x18\n" +
-	" \x01(\x03R\foriginalSize\x12'\n" +
-	"\x0fcompressed_size\x18\x05 \x01(\x03R\x0ecompressedSize\x12\x1f\n" +
-	"\vstored_size\x18\b \x01(\x03R\n" +
+	" \x01(\x04R\foriginalSize\x12'\n" +
+	"\x0fcompressed_size\x18\x05 \x01(\x04R\x0ecompressedSize\x12\x1f\n" +
+	"\vstored_size\x18\b \x01(\x04R\n" +
 	"storedSize\x12+\n" +
 	"\tredirects\x18\x06 \x03(\v2\r.RedirectRuleR\tredirects\x12%\n" +
 	"\aheaders\x18\t \x03(\v2\v.HeaderRuleR\aheaders\x12-\n" +
@@ -1088,7 +1093,7 @@ const file_schema_proto_rawDesc = "" +
 	"\x03key\x18\x01 \x01(\tR\x03key\x12\x1c\n" +
 	"\x05value\x18\x02 \x01(\v2\x06.EntryR\x05value:\x028\x01\"\x95\x02\n" +
 	"\vAuditRecord\x12\x0e\n" +
-	"\x02id\x18\x01 \x01(\x03R\x02id\x128\n" +
+	"\x02id\x18\x01 \x01(\x04R\x02id\x128\n" +
 	"\ttimestamp\x18\x02 \x01(\v2\x1a.google.protobuf.TimestampR\ttimestamp\x12!\n" +
 	"\x05event\x18\x03 \x01(\x0e2\v.AuditEventR\x05event\x12(\n" +
 	"\tprincipal\x18\x04 \x01(\v2\n" +

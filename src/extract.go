@@ -81,8 +81,8 @@ func addSymlinkOrBlobReference(
 func ExtractTar(ctx context.Context, reader io.Reader, oldManifest *Manifest) (*Manifest, error) {
 	archive := tar.NewReader(reader)
 
-	var dataBytesRecycled int64
-	var dataBytesTransferred int64
+	var dataBytesRecycled uint64
+	var dataBytesTransferred uint64
 
 	index := IndexManifestByGitHash(oldManifest)
 	missing := []string{}
@@ -110,7 +110,7 @@ func ExtractTar(ctx context.Context, reader io.Reader, oldManifest *Manifest) (*
 			}
 			entry := AddFile(manifest, fileName, fileData)
 			hardLinks[header.Name] = entry
-			dataBytesTransferred += int64(len(fileData))
+			dataBytesTransferred += uint64(len(fileData))
 		case tar.TypeSymlink:
 			entry := addSymlinkOrBlobReference(
 				manifest, fileName, header.Linkname, index, &missing)
@@ -119,9 +119,9 @@ func ExtractTar(ctx context.Context, reader io.Reader, oldManifest *Manifest) (*
 			case entry == nil:
 				// unresolved blob reference
 			case entry.GetType() != Type_Symlink:
-				dataBytesRecycled += entry.GetOriginalSize() // resolved blob reference
+				dataBytesRecycled += uint64(entry.GetOriginalSize()) // resolved blob reference
 			default:
-				dataBytesTransferred += int64(len(header.Linkname)) // actual symlink
+				dataBytesTransferred += uint64(len(header.Linkname)) // actual symlink
 			}
 		case tar.TypeLink:
 			if entry, found := hardLinks[header.Linkname]; found && entry != nil {
@@ -195,8 +195,8 @@ func ExtractZip(ctx context.Context, reader io.Reader, oldManifest *Manifest) (*
 		)
 	}
 
-	var dataBytesRecycled int64
-	var dataBytesTransferred int64
+	var dataBytesRecycled uint64
+	var dataBytesTransferred uint64
 
 	index := IndexManifestByGitHash(oldManifest)
 	missing := []string{}
@@ -224,13 +224,13 @@ func ExtractZip(ctx context.Context, reader io.Reader, oldManifest *Manifest) (*
 				case entry == nil:
 					// unresolved blob reference
 				case entry.GetType() != Type_Symlink:
-					dataBytesRecycled += entry.GetOriginalSize() // resolved blob reference
+					dataBytesRecycled += uint64(entry.GetOriginalSize()) // resolved blob reference
 				default:
-					dataBytesTransferred += int64(len(fileData)) // actual symlink
+					dataBytesTransferred += uint64(len(fileData)) // actual symlink
 				}
 			} else {
 				AddFile(manifest, normalizedName, fileData)
-				dataBytesTransferred += int64(len(fileData))
+				dataBytesTransferred += uint64(len(fileData))
 			}
 		}
 	}

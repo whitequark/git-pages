@@ -96,7 +96,7 @@ func GetReason(ctx context.Context) *string {
 
 var AuditSnowflakeStartTime = time.Date(2025, 12, 1, 0, 0, 0, 0, time.UTC)
 
-type AuditID int64
+type AuditID uint64
 
 func GenerateAuditID() AuditID {
 	inner, err := snowflake.NextID()
@@ -321,7 +321,7 @@ func (audited *auditedBackend) appendNewAuditRecord(
 ) (id AuditID, err error) {
 	if config.Audit.Collect {
 		id = GenerateAuditID()
-		record.Id = new(int64(id))
+		record.Id = new(uint64(id))
 		record.Timestamp = timestamppb.Now()
 		record.Principal = GetPrincipal(ctx)
 		if reason := GetReason(ctx); reason != nil && *reason != "" {

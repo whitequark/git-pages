@@ -135,8 +135,8 @@ func FetchRepository(
 	}
 
 	// Collect checkout statistics.
-	var dataBytesRecycled int64
-	var dataBytesTransferred int64
+	var dataBytesRecycled uint64
+	var dataBytesTransferred uint64
 
 	// First, see if we can extract the blobs from the old manifest. This is the preferred option
 	// because it avoids both network transfers and recompression. Note that we do not request
@@ -207,14 +207,14 @@ func FetchRepository(
 }
 
 func readGitBlob(
-	repo *git.Repository, hash plumbing.Hash, entry *Entry, bytesTransferred *int64,
+	repo *git.Repository, hash plumbing.Hash, entry *Entry, bytesTransferred *uint64,
 ) error {
 	blob, err := repo.BlobObject(hash)
 	if err != nil {
 		return fmt.Errorf("git blob %s: %w", hash, err)
 	}
 
-	*bytesTransferred += blob.Size
+	*bytesTransferred += uint64(blob.Size)
 	if uint64(*bytesTransferred) > config.Limits.MaxSiteSize.Bytes() {
 		return fmt.Errorf("%w: fetch exceeds %s limit",
 			ErrRepositoryTooLarge,
@@ -243,8 +243,8 @@ func readGitBlob(
 
 	entry.Data = data
 	entry.Transform = Transform_Identity.Enum()
-	entry.OriginalSize = new(blob.Size)
-	entry.CompressedSize = new(blob.Size)
+	entry.OriginalSize = new(uint64(blob.Size))
+	entry.TransformedSize = new(uint64(blob.Size))
 
 	return nil
 }
