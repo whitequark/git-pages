@@ -15,6 +15,7 @@ import (
 
 	"codeberg.org/git-pages/git-pages/src/names"
 	sys "codeberg.org/git-pages/git-pages/src/sys"
+	"github.com/c2h5oh/datasize"
 )
 
 func maybeCreateOpenRoot(parts ...string) (*os.Root, error) {
@@ -137,7 +138,7 @@ func (fs *FSBackend) GetBlob(
 		err = fmt.Errorf("open: %w", err)
 		return
 	}
-	return file, BlobMetadata{name, int64(stat.Size()), stat.ModTime()}, nil
+	return file, BlobMetadata{name, datasize.ByteSize(stat.Size()), stat.ModTime()}, nil
 }
 
 func (fs *FSBackend) PutBlob(ctx context.Context, name names.Blob, data []byte) error {
@@ -209,7 +210,7 @@ func (fs *FSBackend) EnumerateBlobs(ctx context.Context) iter.Seq2[BlobMetadata,
 				} else {
 					// report blob
 					metadata.Name = name
-					metadata.Size = info.Size()
+					metadata.Size = datasize.ByteSize(info.Size())
 					metadata.LastModified = info.ModTime()
 				}
 				if !yield(metadata, err) {
@@ -435,7 +436,7 @@ func (fs *FSBackend) EnumerateManifests(ctx context.Context) iter.Seq2[*Manifest
 					// report blob
 					metadata = &ManifestMetadata{
 						Name:         site,
-						Size:         info.Size(),
+						Size:         datasize.ByteSize(info.Size()),
 						LastModified: info.ModTime(),
 					}
 					// not setting metadata.ETag since it is too costly

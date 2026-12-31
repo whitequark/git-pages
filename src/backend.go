@@ -9,6 +9,7 @@ import (
 	"time"
 
 	"codeberg.org/git-pages/git-pages/src/names"
+	"github.com/c2h5oh/datasize"
 )
 
 var ErrObjectNotFound = errors.New("not found")
@@ -24,7 +25,7 @@ const (
 
 type BlobMetadata struct {
 	Name         names.Blob
-	Size         int64
+	Size         datasize.ByteSize
 	LastModified time.Time
 }
 
@@ -36,7 +37,7 @@ type GetManifestOptions struct {
 
 type ManifestMetadata struct {
 	Name         names.Site
-	Size         int64
+	Size         datasize.ByteSize
 	LastModified time.Time
 	ETag         string
 }

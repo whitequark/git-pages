@@ -334,7 +334,7 @@ func (s3 *S3Backend) GetBlob(
 	} else {
 		reader = bytes.NewReader(cached.blob)
 		metadata.Name = name
-		metadata.Size = int64(len(cached.blob))
+		metadata.Size = datasize.ByteSize(len(cached.blob))
 		metadata.LastModified = cached.mtime
 	}
 	return
@@ -395,7 +395,7 @@ func (s3 *S3Backend) EnumerateBlobs(ctx context.Context) iter.Seq2[BlobMetadata,
 					continue // directory; skip
 				} else if name, err := names.ParseBlobPath(key); err == nil {
 					metadata.Name = name
-					metadata.Size = object.Size
+					metadata.Size = datasize.ByteSize(object.Size)
 					metadata.LastModified = object.LastModified
 				}
 			}
@@ -706,7 +706,7 @@ func (s3 *S3Backend) EnumerateManifests(ctx context.Context) iter.Seq2[*Manifest
 				} else {
 					metadata = &ManifestMetadata{
 						Name:         site,
-						Size:         object.Size,
+						Size:         datasize.ByteSize(object.Size),
 						LastModified: object.LastModified,
 						ETag:         object.ETag,
 					}

@@ -9,10 +9,10 @@ import (
 )
 
 func TraceGarbage(ctx context.Context) error {
-	allBlobs := map[names.Blob]int64{}
-	liveBlobs := map[names.Blob]int64{}
+	allBlobs := map[names.Blob]datasize.ByteSize{}
+	liveBlobs := map[names.Blob]datasize.ByteSize{}
 
-	reduceBlobs := func(data map[names.Blob]int64) (items, total int64) {
+	reduceBlobs := func(data map[names.Blob]datasize.ByteSize) (items, total datasize.ByteSize) {
 		for _, value := range data {
 			items += 1
 			total += value
@@ -72,11 +72,11 @@ func TraceGarbage(ctx context.Context) error {
 	allBlobsCount, allBlobsSize := reduceBlobs(allBlobs)
 	liveBlobsCount, liveBlobsSize := reduceBlobs(liveBlobs)
 	logc.Printf(ctx, "trace all: %d blobs, %s",
-		allBlobsCount, datasize.ByteSize(allBlobsSize).HR())
+		allBlobsCount, allBlobsSize.HR())
 	logc.Printf(ctx, "trace live: %d blobs, %s",
-		liveBlobsCount, datasize.ByteSize(liveBlobsSize).HR())
+		liveBlobsCount, liveBlobsSize.HR())
 	logc.Printf(ctx, "trace dead: %d blobs, %s",
-		allBlobsCount-liveBlobsCount, datasize.ByteSize(allBlobsSize-liveBlobsSize).HR())
+		allBlobsCount-liveBlobsCount, (allBlobsSize - liveBlobsSize).HR())
 
 	return nil
 }
