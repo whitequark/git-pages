@@ -52,7 +52,7 @@ func GetPrincipal(ctx context.Context) *Principal {
 	return nil
 }
 
-func (principal *Principal) Describe() string {
+func DescribePrincipal(principal *Principal) string {
 	var items []string
 	if principal != nil {
 		if principal.GetIpAddress() != "" {
@@ -143,11 +143,11 @@ func DecodeAuditRecord(data []byte) (record *AuditRecord, err error) {
 	return
 }
 
-func (record *AuditRecord) GetAuditID() AuditID {
+func GetAuditID(record *AuditRecord) AuditID {
 	return AuditID(record.GetId())
 }
 
-func (record *AuditRecord) DescribeResource() string {
+func DescribeAuditRecordResource(record *AuditRecord) string {
 	desc := "<unknown>"
 	if record.Domain != nil && record.Project != nil {
 		desc = path.Join(*record.Domain, *record.Project)
@@ -157,16 +157,12 @@ func (record *AuditRecord) DescribeResource() string {
 	return desc
 }
 
-func (record *AuditRecord) DescribePrincipal() string {
-	return record.Principal.Describe()
-}
-
-func (record *AuditRecord) IsDetachable() bool {
+func IsAuditRecordDetachable(record *AuditRecord) bool {
 	return record.GetEvent() == AuditEvent_CommitManifest
 }
 
-func (record *AuditRecord) IsDetached() bool {
-	return record.IsDetachable() && record.Manifest == nil
+func IsAuditRecordDetached(record *AuditRecord) bool {
+	return IsAuditRecordDetachable(record) && record.Manifest == nil
 }
 
 type AuditRecordScope int

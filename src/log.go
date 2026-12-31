@@ -32,7 +32,7 @@ func (l slogWithCtx) log(ctx context.Context, level slog.Level, msg string) {
 		record.Add(slog.String("req", requestId))
 	}
 	if principal := GetPrincipal(ctx); principal != nil {
-		record.Add(slog.String("who", principal.Describe()))
+		record.Add(slog.String("who", DescribePrincipal(principal)))
 	}
 	logger.Handler().Handle(ctx, record)
 }

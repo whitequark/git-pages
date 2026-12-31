@@ -1,6 +1,6 @@
 edition = "2023";
 
-option go_package = "codeberg.org/git-pages/git-pages/git_pages";
+option go_package = "codeberg.org/git-pages/git-pages/src/schema";
 
 import "google/protobuf/timestamp.proto";
 

@@ -85,7 +85,7 @@ func AnalyzeStorage(ctx context.Context) ([]*StorageSize, error) {
 		recordSize := int64(len(EncodeAuditRecord(record)))
 		stats.auditRecords += recordSize
 		totalStats.auditRecords += recordSize
-		if record.Manifest == nil || record.IsDetached() {
+		if record.Manifest == nil || IsAuditRecordDetached(record) {
 			continue
 		}
 		for _, entry := range record.Manifest.GetContents() {

@@ -65,7 +65,7 @@ func TraceGarbage(ctx context.Context) error {
 			return fmt.Errorf("trace err: %w", err)
 		}
 		if record.Manifest != nil {
-			traceManifest("audit", record.GetAuditID().String(), record.Manifest)
+			traceManifest("audit", GetAuditID(record).String(), record.Manifest)
 		}
 	}
 

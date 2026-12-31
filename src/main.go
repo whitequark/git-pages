@@ -669,12 +669,12 @@ func Main(versionInfo string) {
 		}
 
 		slices.SortFunc(records, func(a, b *AuditRecord) int {
-			return cmp.Compare(a.GetAuditID(), b.GetAuditID())
+			return cmp.Compare(GetAuditID(a), GetAuditID(b))
 		})
 
 		for _, record := range records {
 			parts := []string{
-				record.GetAuditID().String(),
+				GetAuditID(record).String(),
 				color.HiWhiteString("%s", record.GetTimestamp().AsTime().UTC().Format(time.RFC3339)),
 			}
 			if record.GetEvent() == AuditEvent_CorruptedEvent {
@@ -688,22 +688,22 @@ func Main(versionInfo string) {
 			}
 			if record.Manifest != nil && record.Manifest.ExpiresAt != nil {
 				parts = append(parts,
-					color.HiYellowString("%s", record.DescribeResource()),
+					color.HiYellowString("%s", DescribeAuditRecordResource(record)),
 				)
 			} else {
 				parts = append(parts,
-					color.HiMagentaString("%s", record.DescribeResource()),
+					color.HiMagentaString("%s", DescribeAuditRecordResource(record)),
 				)
 			}
 			parts = append(parts,
-				color.HiGreenString("%s", record.DescribePrincipal()),
+				color.HiGreenString("%s", DescribePrincipal(record.GetPrincipal())),
 			)
 			if record.GetReason() != "" {
 				parts = append(parts,
 					color.HiCyanString("%q", record.GetReason()),
 				)
 			}
-			if record.IsDetached() {
+			if IsAuditRecordDetached(record) {
 				parts = append(parts,
 					color.HiYellowString("(detached)"),
 				)
@@ -777,17 +777,17 @@ func Main(versionInfo string) {
 				logc.Fatalln(ctx, err)
 			}
 			if record.GetDomain() == domain && (project == "*" || record.GetProject() == project) {
-				if !record.IsDetachable() {
+				if !IsAuditRecordDetachable(record) {
 					continue
-				} else if !record.IsDetached() {
-					logc.Printf(ctx, "detaching audit record %s\n", record.GetAuditID())
-					err = backend.DetachAuditRecord(ctx, record.GetAuditID())
+				} else if !IsAuditRecordDetached(record) {
+					logc.Printf(ctx, "detaching audit record %s\n", GetAuditID(record))
+					err = backend.DetachAuditRecord(ctx, GetAuditID(record))
 					if err != nil {
 						logc.Fatalln(ctx, err)
 					}
 					count++
 				} else {
-					logc.Printf(ctx, "audit record %s already detached\n", record.GetAuditID())
+					logc.Printf(ctx, "audit record %s already detached\n", GetAuditID(record))
 				}
 			}
 		}
