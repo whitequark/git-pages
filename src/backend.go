@@ -9,10 +9,10 @@ import (
 	"time"
 
 	"codeberg.org/git-pages/git-pages/src/names"
-	"github.com/c2h5oh/datasize"
+	"codeberg.org/git-pages/git-pages/src/storage"
 )
 
-var ErrObjectNotFound = errors.New("not found")
+var ErrObjectNotFound = storage.ErrObjectNotFound
 var ErrPreconditionFailed = errors.New("precondition failed")
 var ErrWriteConflict = errors.New("write conflict")
 var ErrDomainFrozen = errors.New("domain administratively frozen")
@@ -23,34 +23,13 @@ const (
 	FeatureCheckDomainMarker BackendFeature = "check-domain-marker"
 )
 
-type BlobMetadata struct {
-	Name         names.Blob
-	Size         datasize.ByteSize
-	LastModified time.Time
-}
+type BlobMetadata = storage.BlobMetadata
 
-type GetManifestOptions struct {
-	// If true and the manifest is past the cache `MaxAge`, `GetManifest` blocks and returns
-	// a fresh object instead of revalidating in background and returning a stale object.
-	BypassCache bool
-}
+type GetManifestOptions = storage.GetManifestOptions
 
-type ManifestMetadata struct {
-	Name         names.Site
-	Size         datasize.ByteSize
-	LastModified time.Time
-	ETag         string
-}
+type ManifestMetadata = storage.ManifestMetadata
 
-type ModifyManifestOptions struct {
-	// If non-zero, the request will only succeed if the manifest hasn't been changed since
-	// the given time. Whether this is racy or not is can be determined via `HasAtomicCAS()`.
-	IfUnmodifiedSince time.Time
-	// If non-empty, the request will only succeed if the manifest hasn't changed from
-	// the state corresponding to the ETag. Whether this is racy or not is can be determined
-	// via `HasAtomicCAS()`.
-	IfMatch string
-}
+type ModifyManifestOptions = storage.ModifyManifestOptions
 
 type SearchAuditLogOptions struct {
 	// Inclusive lower bound on returned audit records, per their Snowflake ID (which may differ

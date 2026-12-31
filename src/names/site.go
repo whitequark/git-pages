@@ -16,11 +16,16 @@ type Site struct {
 	Project Project
 }
 
+// Blob can be used as a map key.
+var _ map[Blob]int
+
+// IsValid checks whether the site name is valid. Both the domain name and the project name must
+// be valid for the site name to be valid.
 func (s Site) IsValid() bool {
 	return s.Domain.IsValid() && s.Project.IsValid()
 }
 
-// MustValid ensures the domain name is valid by panicking if it is not.
+// MustValid ensures the site name is valid by panicking if it is not.
 func (s Site) MustValid() Site {
 	if !s.IsValid() {
 		panic("nil site name")

@@ -18,6 +18,10 @@ type Project struct {
 	name string
 }
 
+// Project can be used as a map key.
+var _ map[Project]int
+
+// IndexProject is a project name corresponding to the root URL.
 var IndexProject = Project{".index"}
 
 // IsValid checks whether the project name is valid. The zero value is the only invalid value.

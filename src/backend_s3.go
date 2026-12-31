@@ -753,7 +753,7 @@ func (s3 *S3Backend) GetAllManifests(ctx context.Context) iter.Seq2[tuple[*Manif
 
 	return func(yield func(tuple[*ManifestMetadata, *Manifest], error) bool) {
 		for result := range resultsChan {
-			item := tuple[*ManifestMetadata, *Manifest]{result.metadata, result.manifest}
+			item := tuple[*ManifestMetadata, *Manifest]{A: result.metadata, B: result.manifest}
 			if !yield(item, result.err) {
 				cancel()
 				break
@@ -961,13 +961,13 @@ func (s3 *S3Backend) GetAuditLogRecords(
 			wg := sync.WaitGroup{}
 			for id, err := range ids {
 				if err != nil {
-					resultsChan <- tuple[*AuditRecord, error]{nil, err}
+					resultsChan <- tuple[*AuditRecord, error]{A: nil, B: err}
 				} else {
 					getAuditLogRecordsSemaphore <- struct{}{} // acquire
 					wg.Go(func() {
 						defer func() { <-getAuditLogRecordsSemaphore }() // release
 						record, err := s3.QueryAuditLog(ctx, id)
-						resultsChan <- tuple[*AuditRecord, error]{record, err}
+						resultsChan <- tuple[*AuditRecord, error]{A: record, B: err}
 					})
 				}
 			}

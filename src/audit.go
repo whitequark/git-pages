@@ -15,7 +15,9 @@ import (
 	"strings"
 	"time"
 
+	"codeberg.org/git-pages/git-pages/src/archive"
 	"codeberg.org/git-pages/git-pages/src/logc"
+	"codeberg.org/git-pages/git-pages/src/model"
 	"codeberg.org/git-pages/git-pages/src/names"
 	exponential "github.com/jpillora/backoff"
 	"github.com/kankanreno/go-snowflake"
@@ -208,20 +210,22 @@ func ExtractAuditRecord(ctx context.Context, id AuditID, record *AuditRecord, de
 	}
 
 	if record.Manifest != nil {
+		manifest := model.ManifestFromProto(record.Manifest)
+
 		err = os.WriteFile(filepath.Join(dest, fmt.Sprintf("%s-manifest.json", id)),
-			ManifestJSON(record.Manifest), mode)
+			manifest.EncodeJSON(), mode)
 		if err != nil {
 			return err
 		}
 
-		archive, err := os.OpenFile(filepath.Join(dest, fmt.Sprintf("%s-archive.tar", id)),
+		tarball, err := os.OpenFile(filepath.Join(dest, fmt.Sprintf("%s-archive.tar", id)),
 			os.O_CREATE|os.O_TRUNC|os.O_WRONLY, mode)
 		if err != nil {
 			return err
 		}
-		defer archive.Close()
+		defer tarball.Close()
 
-		err = CollectTar(ctx, archive, record.Manifest, ManifestMetadata{})
+		err = archive.CollectTar(ctx, tarball, dataStorage, manifest, ManifestMetadata{})
 		if err != nil {
 			return err
 		}

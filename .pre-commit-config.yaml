@@ -1,0 +1,37 @@
+# Configuration file for `prek`, a git hook framework written in Rust.
+# See https://prek.j178.dev for more information.
+#:schema https://www.schemastore.org/prek.json
+
+repos:
+  - repo: builtin
+    hooks:
+      - id: end-of-file-fixer
+      - id: trailing-whitespace
+      - id: check-merge-conflict
+      - id: check-toml
+  - repo: local
+    hooks:
+      - id: go-test
+        name: go test
+        types: [go]
+        language: system
+        entry: go test ./...
+        pass_filenames: false
+      - id: go-vet
+        name: go vet
+        types: [go]
+        language: system
+        entry: go vet ./...
+        pass_filenames: false
+      - id: staticcheck
+        name: staticcheck
+        types: [go]
+        language: system
+        entry: go tool staticcheck ./...
+        pass_filenames: false
+      - id: testifylint
+        name: testifylint
+        types: [go]
+        language: system
+        entry: go tool testifylint ./...
+        pass_filenames: false

@@ -17,6 +17,9 @@ type Domain struct {
 	name string
 }
 
+// Domain can be used as a map key.
+var _ map[Domain]int
+
 // IsValid checks whether the domain name is valid. The zero value is the only invalid value.
 func (d Domain) IsValid() bool {
 	return d.name != ""

@@ -9,30 +9,34 @@ import (
 	"time"
 
 	"codeberg.org/git-pages/git-pages/src/logc"
+	"codeberg.org/git-pages/git-pages/src/model"
 	"codeberg.org/git-pages/git-pages/src/names"
+	"codeberg.org/git-pages/go-redirects"
 	"google.golang.org/protobuf/proto"
 	timestamppb "google.golang.org/protobuf/types/known/timestamppb"
 )
 
-func createPlaceholderManifest(ctx context.Context, site names.Site) *Manifest {
-	manifest := NewManifest()
-	manifest.Corrupted = new(true)
-	AddFile(manifest, "index.html",
+func createPlaceholderManifest(ctx context.Context, site names.Site) model.Manifest {
+	indexFile := model.NewFileEntry(
 		[]byte("<!DOCTYPE html>"+
 			"<h1>Data corruption</h1>"+
 			"<p>The site <code>"+site.String()+"</code> has suffered data corruption and must be "+
 			"re-uploaded. Contact the server administrator for more information.</p>"),
-	)
-	manifest.Redirects = []*RedirectRule{
+		"index.html")
+
+	manifest := model.NewManifest()
+	manifest.SetCorrupted()
+	manifest.InsertEntry("index.html", indexFile.Entry)
+	manifest.SetRedirects(names.IndexProject, []redirects.Rule{
 		{
-			From: new("/*"),
-			To:   new("/index.html"),
+			From: "/*",
+			To:   "/index.html",
 			// Status 500 cannot be used in a `_redirects` file, but we can create such a redirect
 			// rule manually.
-			Status: proto.Uint32(http.StatusInternalServerError),
-			Force:  new(true),
+			Status: http.StatusInternalServerError,
+			Force:  true,
 		},
-	}
+	})
 	return manifest
 }
 
@@ -48,7 +52,7 @@ func createPlaceholderAuditRecord(ctx context.Context, id AuditID) *AuditRecord 
 }
 
 type blobIndex struct {
-	nameSet map[names.Blob]struct{}
+	nameSet map[names.Blob]unit
 	refTime time.Time
 }
 
@@ -64,7 +68,7 @@ type blobIndex struct {
 const clockSkewTolerance time.Duration = 60 * time.Minute
 
 func createBlobIndex() *blobIndex {
-	return &blobIndex{nameSet: map[names.Blob]struct{}{}, refTime: time.Now()}
+	return &blobIndex{nameSet: map[names.Blob]unit{}, refTime: time.Now()}
 }
 
 func (index *blobIndex) IsFresh(lastModified time.Time) bool {
@@ -72,7 +76,7 @@ func (index *blobIndex) IsFresh(lastModified time.Time) bool {
 }
 
 func (index *blobIndex) Add(metadata BlobMetadata) {
-	index.nameSet[metadata.Name] = struct{}{}
+	index.nameSet[metadata.Name] = unit{}
 }
 
 func (index *blobIndex) Has(name names.Blob) bool {
@@ -182,11 +186,11 @@ func ScrubStorage(ctx context.Context, dryRun bool) (bool, error) {
 
 		if !dryRun {
 			manifest := createPlaceholderManifest(ctx, metadata.Name)
-			err = backend.StageManifest(ctx, manifest)
+			err = backend.StageManifest(ctx, manifest.Proto())
 			if err != nil {
 				return false, fmt.Errorf("scrub err: stage manifest: %w", err)
 			}
-			err = backend.CommitManifest(ctx, metadata.Name, manifest, ModifyManifestOptions{})
+			err = backend.CommitManifest(ctx, metadata.Name, manifest.Proto(), ModifyManifestOptions{})
 			if err != nil {
 				return false, fmt.Errorf("scrub err: commit manifest: %w", err)
 			}

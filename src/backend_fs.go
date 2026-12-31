@@ -139,7 +139,11 @@ func (fs *FSBackend) GetBlob(
 		err = fmt.Errorf("open: %w", err)
 		return
 	}
-	return file, BlobMetadata{name, datasize.ByteSize(stat.Size()), stat.ModTime()}, nil
+	return file, BlobMetadata{
+		Name:         name,
+		Size:         datasize.ByteSize(stat.Size()),
+		LastModified: stat.ModTime(),
+	}, nil
 }
 
 func (fs *FSBackend) PutBlob(ctx context.Context, name names.Blob, data []byte) error {
@@ -457,7 +461,7 @@ func (fs *FSBackend) GetAllManifests(ctx context.Context) iter.Seq2[tuple[*Manif
 			if err == nil {
 				var manifest *Manifest
 				manifest, _, err = backend.GetManifest(ctx, metadata.Name, GetManifestOptions{})
-				item = tuple[*ManifestMetadata, *Manifest]{metadata, manifest}
+				item = tuple[*ManifestMetadata, *Manifest]{A: metadata, B: manifest}
 			}
 			if !yield(item, err) {
 				break

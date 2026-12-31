@@ -66,10 +66,10 @@ func TestDomainProperties(t *testing.T) {
 	checkEq(t, Domain{"meow.example.org"}.IsSubdomainOf(Domain{"example.org"}), true)
 	checkEq(t, Domain{"example.com"}.IsSubdomainOf(Domain{"example.org"}), false)
 
-	assert.Equal(t, Domain{"example.org"}.Labels(), []string{"org", "example"})
-	assert.Equal(t, DomainFromLabels([]string{"org", "example"}), Domain{"example.org"})
-	assert.Equal(t, Domain{"meow.example.org"}.Labels(), []string{"org", "example", "meow"})
-	assert.Equal(t, DomainFromLabels([]string{"org", "example", "meow"}), Domain{"meow.example.org"})
+	assert.Equal(t, []string{"org", "example"}, Domain{"example.org"}.Labels())
+	assert.Equal(t, Domain{"example.org"}, DomainFromLabels([]string{"org", "example"}))
+	assert.Equal(t, []string{"org", "example", "meow"}, Domain{"meow.example.org"}.Labels())
+	assert.Equal(t, Domain{"meow.example.org"}, DomainFromLabels([]string{"org", "example", "meow"}))
 }
 
 func TestEffectiveTLDPlusOne(t *testing.T) {

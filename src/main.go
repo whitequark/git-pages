@@ -23,8 +23,10 @@ import (
 	"strings"
 	"time"
 
+	"codeberg.org/git-pages/git-pages/src/archive"
 	"codeberg.org/git-pages/git-pages/src/logc"
 	"codeberg.org/git-pages/git-pages/src/names"
+	"codeberg.org/git-pages/git-pages/src/storage"
 	sys "codeberg.org/git-pages/git-pages/src/sys"
 	automemlimit "github.com/KimMachineGun/automemlimit/memlimit"
 	"github.com/c2h5oh/datasize"
@@ -38,6 +40,7 @@ var config *Config
 var wildcards []*WildcardPattern
 var fallback http.Handler
 var backend Backend
+var dataStorage storage.DataStorage
 var secrets Secrets
 var existenceCache ExistenceCache
 
@@ -411,6 +414,7 @@ func Main(versionInfo string) {
 		if backend, err = CreateBackend(ctx, &config.Storage); err != nil {
 			logc.Fatalln(ctx, err)
 		}
+		dataStorage = &LegacyStorage{backend}
 
 		if existenceCache, err = CreateExistenceCache(ctx); err != nil {
 			logc.Fatalln(ctx, err)
@@ -425,7 +429,7 @@ func Main(versionInfo string) {
 
 	switch {
 	case *listBlobs:
-		for metadata, err := range backend.EnumerateBlobs(ctx) {
+		for metadata, err := range dataStorage.EnumerateBlobs(ctx) {
 			if err != nil {
 				logc.Fatalln(ctx, err)
 			}
@@ -459,16 +463,16 @@ func Main(versionInfo string) {
 			}
 		}
 
-		for item, err := range backend.GetAllManifests(ctx) {
+		for item, err := range dataStorage.GetAllManifests(ctx) {
 			metadata, manifest := item.Splat()
 			if err != nil {
 				logc.Fatalln(ctx, err)
 			}
-			if !filterFunc(metadata) {
+			if !filterFunc(&metadata) {
 				continue
 			}
 			parts := []string{}
-			if manifest.ExpiresAt != nil {
+			if manifest.ExpiresAt() != nil {
 				parts = append(parts,
 					color.HiYellowString("%s", metadata.Name),
 				)
@@ -481,7 +485,7 @@ func Main(versionInfo string) {
 				color.HiWhiteString(metadata.LastModified.UTC().Format(time.RFC3339)),
 				color.HiGreenString(fmt.Sprint(metadata.Size)),
 			)
-			if manifest.GetCorrupted() {
+			if manifest.Corrupted() {
 				parts = append(parts,
 					color.HiRedString("(corrupted)"),
 				)
@@ -490,7 +494,7 @@ func Main(versionInfo string) {
 		}
 
 	case *getBlob != "":
-		reader, _, err := backend.GetBlob(ctx, blobArg(*getBlob))
+		reader, _, err := dataStorage.GetBlob(ctx, blobArg(*getBlob))
 		if err != nil {
 			logc.Fatalln(ctx, err)
 		}
@@ -498,20 +502,23 @@ func Main(versionInfo string) {
 
 	case *getManifest != "":
 		webRoot := siteArg(*getManifest)
-		manifest, _, err := backend.GetManifest(ctx, webRoot, GetManifestOptions{})
+		manifest, _, err := dataStorage.GetManifest(ctx, webRoot, GetManifestOptions{})
 		if err != nil {
 			logc.Fatalln(ctx, err)
 		}
-		fmt.Fprintln(fileOutputArg(), string(ManifestJSON(manifest)))
+		_, err = fileOutputArg().Write(manifest.EncodeJSON())
+		if err != nil {
+			logc.Fatalln(ctx, err)
+		}
 
 	case *getArchive != "":
 		webRoot := siteArg(*getArchive)
 		manifest, metadata, err :=
-			backend.GetManifest(ctx, webRoot, GetManifestOptions{})
+			dataStorage.GetManifest(ctx, webRoot, GetManifestOptions{})
 		if err != nil {
 			logc.Fatalln(ctx, err)
 		}
-		if err = CollectTar(ctx, fileOutputArg(), manifest, metadata); err != nil {
+		if err = archive.CollectTar(ctx, fileOutputArg(), dataStorage, manifest, metadata); err != nil {
 			logc.Fatalln(ctx, err)
 		}
 
@@ -535,28 +542,19 @@ func Main(versionInfo string) {
 			}
 			defer file.Close()
 
-			var contentType string
-			switch {
-			case strings.HasSuffix(sourceURL.Path, ".zip"):
-				contentType = "application/zip"
-			case strings.HasSuffix(sourceURL.Path, ".tar"):
-				contentType = "application/x-tar"
-			case strings.HasSuffix(sourceURL.Path, ".tar.gz"):
-				contentType = "application/x-tar+gzip"
-			case strings.HasSuffix(sourceURL.Path, ".tar.zst"):
-				contentType = "application/x-tar+zstd"
-			default:
+			mediaType, err := archive.MediaTypeForExtension(sourceURL.Path)
+			if err != nil {
 				log.Fatalf("cannot determine content type from filename %q\n", sourceURL)
 			}
 
-			result = UpdateFromArchive(ctx, webRoot, "", contentType, file, UpdateOptions{})
+			result = UpdateFromArchive(ctx, webRoot, nil, mediaType, file, UpdateOptions{})
 		} else {
 			branch := "pages"
 			if sourceURL.Fragment != "" {
 				branch, sourceURL.Fragment = sourceURL.Fragment, ""
 			}
 
-			result = UpdateFromRepository(ctx, webRoot, sourceURL.String(), branch, UpdateOptions{})
+			result = UpdateFromRepository(ctx, webRoot, sourceURL, branch, UpdateOptions{})
 		}
 
 		switch result.outcome {
@@ -578,7 +576,7 @@ func Main(versionInfo string) {
 
 	case *deleteSite != "":
 		webRoot := siteArg(*deleteSite)
-		err := backend.DeleteManifest(ctx, webRoot, ModifyManifestOptions{})
+		err := dataStorage.DeleteManifest(ctx, webRoot, ModifyManifestOptions{})
 		if err != nil {
 			logc.Fatalln(ctx, err)
 		}
@@ -597,12 +595,12 @@ func Main(versionInfo string) {
 		}
 
 		if freeze {
-			if err = backend.FreezeDomain(ctx, domain); err != nil {
+			if err = dataStorage.FreezeDomain(ctx, domain); err != nil {
 				logc.Fatalln(ctx, err)
 			}
 			logc.Printf(ctx, "admin: frozen %s\n", domain)
 		} else {
-			if err = backend.UnfreezeDomain(ctx, domain); err != nil {
+			if err = dataStorage.UnfreezeDomain(ctx, domain); err != nil {
 				logc.Fatalln(ctx, err)
 			}
 			logc.Printf(ctx, "admin: thawed %s\n", domain)
@@ -612,13 +610,13 @@ func Main(versionInfo string) {
 		domain := domainArg(*purgeDomain)
 
 		purgeCount := 0
-		for metadata, err := range backend.EnumerateManifests(ctx) {
+		for metadata, err := range dataStorage.EnumerateManifests(ctx) {
 			if err != nil {
 				logc.Fatalln(ctx, err)
 			}
 
 			if metadata.Name.Domain == domain {
-				err := backend.DeleteManifest(ctx, metadata.Name, ModifyManifestOptions{})
+				err := dataStorage.DeleteManifest(ctx, metadata.Name, ModifyManifestOptions{})
 				if err != nil {
 					logc.Fatalln(ctx, err)
 				}
@@ -841,22 +839,22 @@ func Main(versionInfo string) {
 
 	case *expireSites:
 		countExpired, countTransient := 0, 0
-		for item, err := range backend.GetAllManifests(ctx) {
+		for item, err := range dataStorage.GetAllManifests(ctx) {
 			metadata, manifest := item.Splat()
 			if err != nil {
 				logc.Fatalln(ctx, err)
 			}
-			if manifest.ExpiresAt != nil {
+			if manifest.ExpiresAt() != nil {
 				countTransient += 1
-				if manifest.ExpiresAt.AsTime().Before(time.Now()) {
+				if manifest.ExpiresAt().Before(time.Now()) {
 					if !*dryRun {
-						err = backend.ExpireManifest(ctx, metadata.Name)
+						err = dataStorage.ExpireManifest(ctx, metadata.Name)
 						if err != nil {
 							logc.Fatalln(ctx, err)
 						}
 					}
 					logc.Printf(ctx, "expire: site %s expired at %s",
-						metadata.Name, manifest.ExpiresAt.AsTime())
+						metadata.Name, manifest.ExpiresAt())
 					countExpired += 1
 				}
 			}
@@ -986,6 +984,7 @@ func Main(versionInfo string) {
 			logc.Fatalln(ctx, err)
 		}
 		backend = NewObservedBackend(backend)
+		dataStorage = &LegacyStorage{backend}
 
 		if existenceCache, err = CreateExistenceCache(ctx); err != nil {
 			logc.Fatalln(ctx, err)

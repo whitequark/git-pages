@@ -15,6 +15,9 @@ type Blob struct {
 	name string
 }
 
+// Blob can be used as a map key.
+var _ map[Blob]int
+
 // IsValid checks whether the blob name is valid. The zero value is the only invalid value.
 func (b Blob) IsValid() bool {
 	return b.name != ""

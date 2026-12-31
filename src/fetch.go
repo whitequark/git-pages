@@ -12,6 +12,8 @@ import (
 	"strings"
 
 	"codeberg.org/git-pages/git-pages/src/logc"
+	"codeberg.org/git-pages/git-pages/src/model"
+	"codeberg.org/git-pages/git-pages/src/schema"
 	"github.com/c2h5oh/datasize"
 	"github.com/go-git/go-billy/v6/osfs"
 	"github.com/go-git/go-git/v6"
@@ -29,25 +31,21 @@ import (
 var ErrRepositoryTooLarge = errors.New("repository too large")
 
 func FetchRepository(
-	ctx context.Context, repoURL string, branch string, oldManifest *Manifest,
+	ctx context.Context, repoURL *url.URL, branch string, oldManifest model.Manifest,
 ) (
-	*Manifest, error,
+	manifest model.Manifest, err error,
 ) {
 	span, ctx := ObserveFunction(ctx, "FetchRepository",
 		"git.repository", repoURL, "git.branch", branch)
 	defer span.Finish()
-
-	parsedRepoURL, err := url.Parse(repoURL)
-	if err != nil {
-		return nil, fmt.Errorf("URL parse: %w", err)
-	}
 
 	var repo *git.Repository
 	var storer *filesystem.Storage
 	for _, filter := range []packp.Filter{packp.FilterBlobNone(), packp.Filter("")} {
 		var tempDir string
 		if tempDir, err = os.MkdirTemp("", "fetchRepo"); err != nil {
-			return nil, fmt.Errorf("mkdtemp: %w", err)
+			err = fmt.Errorf("mkdtemp: %w", err)
+			return
 		}
 		defer os.RemoveAll(tempDir)
 
@@ -61,7 +59,7 @@ func FetchRepository(
 		)
 		repo, err = git.CloneContext(ctx, storer, nil, &git.CloneOptions{
 			Bare:          true,
-			URL:           repoURL,
+			URL:           repoURL.String(),
 			ReferenceName: plumbing.NewBranchReferenceName(branch),
 			SingleBranch:  true,
 			Depth:         1,
@@ -77,22 +75,26 @@ func FetchRepository(
 		}
 	}
 	if err != nil {
-		return nil, fmt.Errorf("git clone: %w", err)
+		err = fmt.Errorf("git clone: %w", err)
+		return
 	}
 
 	ref, err := repo.Head()
 	if err != nil {
-		return nil, fmt.Errorf("git head: %w", err)
+		err = fmt.Errorf("git head: %w", err)
+		return
 	}
 
 	commit, err := repo.CommitObject(ref.Hash())
 	if err != nil {
-		return nil, fmt.Errorf("git commit: %w", err)
+		err = fmt.Errorf("git commit: %w", err)
+		return
 	}
 
 	tree, err := repo.TreeObject(commit.TreeHash)
 	if err != nil {
-		return nil, fmt.Errorf("git tree: %w", err)
+		err = fmt.Errorf("git tree: %w", err)
+		return
 	}
 
 	walker := object.NewTreeWalker(tree, true, make(map[plumbing.Hash]bool))
@@ -100,38 +102,43 @@ func FetchRepository(
 
 	// Create a manifest for the tree object corresponding to `branch`, but do not populate it
 	// with data yet; instead, record all the blobs we'll need.
-	manifest := NewManifest()
-	manifest.RepoUrl = new(repoURL)
-	manifest.Branch = new(branch)
-	manifest.Commit = new(ref.Hash().String())
-	blobsNeeded := map[plumbing.Hash]*Entry{}
+	manifest = model.NewManifest()
+	manifest.SetSource(model.Source{
+		RepoURL: repoURL,
+		Branch:  branch,
+		Commit:  Must(model.GitObjectIDFromHex(ref.Hash().String())),
+	})
+	blobsNeeded := map[plumbing.Hash]*schema.Entry{}
 	for {
-		name, entry, err := walker.Next()
+		var name string
+		var treeEntry object.TreeEntry
+		name, treeEntry, err = walker.Next()
 		if err == io.EOF {
 			break
 		} else if err != nil {
-			return nil, fmt.Errorf("git walker: %w", err)
+			err = fmt.Errorf("git walker: %w", err)
+			return
 		} else {
-			manifestEntry := &Entry{}
-			if existingManifestEntry, found := blobsNeeded[entry.Hash]; found {
+			manifestEntry := &schema.Entry{}
+			if existingManifestEntry, found := blobsNeeded[treeEntry.Hash]; found {
 				// If the same blob is present twice, we only need to fetch it once (and both
 				// instances will alias the same `Entry` structure in the manifest).
 				manifestEntry = existingManifestEntry
-			} else if entry.Mode.IsFile() {
-				blobsNeeded[entry.Hash] = manifestEntry
-				if entry.Mode == filemode.Symlink {
+			} else if treeEntry.Mode.IsFile() {
+				blobsNeeded[treeEntry.Hash] = manifestEntry
+				if treeEntry.Mode == filemode.Symlink {
 					manifestEntry.Type = Type_Symlink.Enum()
 				} else {
 					manifestEntry.Type = Type_InlineFile.Enum()
 				}
-				manifestEntry.GitHash = new(entry.Hash.String())
-			} else if entry.Mode == filemode.Dir {
+				manifestEntry.GitHash = new(treeEntry.Hash.String())
+			} else if treeEntry.Mode == filemode.Dir {
 				manifestEntry.Type = Type_Directory.Enum()
 			} else {
-				AddProblem(manifest, name, "unsupported mode %#o", entry.Mode)
+				manifest.AddFileProblem(name, "unsupported mode %#o", treeEntry.Mode)
 				continue
 			}
-			manifest.Contents[name] = manifestEntry
+			manifest.InsertEntry(name, model.EntryFromProto(manifestEntry))
 		}
 	}
 
@@ -142,7 +149,7 @@ func FetchRepository(
 	// First, see if we can extract the blobs from the old manifest. This is the preferred option
 	// because it avoids both network transfers and recompression. Note that we do not request
 	// blobs from the backend under any circumstances to avoid creating a blob existence oracle.
-	for _, oldManifestEntry := range oldManifest.GetContents() {
+	for _, oldManifestEntry := range oldManifest.Proto().GetContents() {
 		if hash, ok := plumbing.FromHex(oldManifestEntry.GetGitHash()); ok {
 			if manifestEntry, found := blobsNeeded[hash]; found {
 				manifestEntry.Reset()
@@ -157,10 +164,10 @@ func FetchRepository(
 	// This will only succeed if a `blob:none` filter isn't supported and we got a full
 	// clone despite asking for a partial clone.
 	for hash, manifestEntry := range blobsNeeded {
-		if err := readGitBlob(repo, hash, manifestEntry, &dataBytesTransferred); err == nil {
+		if err = readGitBlob(repo, hash, manifestEntry, &dataBytesTransferred); err == nil {
 			delete(blobsNeeded, hash)
 		} else if errors.Is(err, ErrRepositoryTooLarge) {
-			return nil, err
+			return
 		}
 	}
 
@@ -169,28 +176,31 @@ func FetchRepository(
 	if len(blobsNeeded) > 0 {
 		gitClient := client.New()
 		request := &transport.Request{
-			URL:     parsedRepoURL,
-			Command: transport.UploadPackService}
-
-		session, err := gitClient.Handshake(ctx, request)
+			URL:     repoURL,
+			Command: transport.UploadPackService,
+		}
+		var session transport.Session
+		session, err = gitClient.Handshake(ctx, request)
 		if err != nil {
-			return nil, fmt.Errorf("git connection: %w", err)
+			err = fmt.Errorf("git connection: %w", err)
+			return
 		}
 		defer session.Close()
 
-		if err := session.Fetch(ctx, storer, &transport.FetchRequest{
+		if err = session.Fetch(ctx, storer, &transport.FetchRequest{
 			Wants: slices.Collect(maps.Keys(blobsNeeded)),
 			Depth: 1,
 			// Git CLI behaves like this, even if the wants above are references to blobs.
 			Filter: "blob:none",
 		}); err != nil && !errors.Is(err, transport.ErrNoChange) {
-			return nil, fmt.Errorf("git blob fetch request: %w", err)
+			err = fmt.Errorf("git blob fetch request: %w", err)
+			return
 		}
 
 		// All remaining blobs should now be available.
 		for hash, manifestEntry := range blobsNeeded {
-			if err := readGitBlob(repo, hash, manifestEntry, &dataBytesTransferred); err != nil {
-				return nil, err
+			if err = readGitBlob(repo, hash, manifestEntry, &dataBytesTransferred); err != nil {
+				return
 			}
 			delete(blobsNeeded, hash)
 		}
@@ -250,17 +260,17 @@ func readGitBlob(
 	return nil
 }
 
-func warnAboutGitLFS(ctx context.Context, manifest *Manifest) {
+func warnAboutGitLFS(ctx context.Context, manifest model.Manifest) {
 	gitattributes := ReadGitAttributes(ctx, manifest)
-	for _, name := range slices.Sorted(maps.Keys(manifest.GetContents())) {
-		entry := manifest.GetContents()[name]
-		if !IsEntryRegularFile(entry) {
+	for path, entry := range manifest.IterEntries(model.IterEntries_External) {
+		if entry.AsFile() == nil {
 			continue
 		}
-		parts := strings.Split(name, "/")
+		parts := strings.Split(path, "/")
 		attrs, _ := gitattributes.Match(parts, nil)
 		if attr, ok := attrs["filter"]; ok && attr.Value() == "lfs" {
-			AddProblem(manifest, name, "git-pages does not support Git LFS; move this file into Git or use incremental uploads")
+			manifest.AddFileProblem(path, "git-pages does not support Git LFS; "+
+				"move this file into Git or use `actions/git-pages`")
 		}
 	}
 }

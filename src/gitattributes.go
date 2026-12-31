@@ -7,10 +7,11 @@ import (
 	"slices"
 	"strings"
 
+	"codeberg.org/git-pages/git-pages/src/model"
 	"github.com/go-git/go-git/v6/plumbing/format/gitattributes"
 )
 
-func ReadGitAttributes(ctx context.Context, manifest *Manifest) gitattributes.Matcher {
+func ReadGitAttributes(ctx context.Context, manifest model.Manifest) gitattributes.Matcher {
 	type entryPair struct {
 		parts []string
 		entry *Entry
@@ -18,7 +19,7 @@ func ReadGitAttributes(ctx context.Context, manifest *Manifest) gitattributes.Ma
 
 	// Collect all .gitattributes files.
 	var files []entryPair
-	for name, entry := range manifest.GetContents() {
+	for name, entry := range manifest.Proto().GetContents() {
 		switch entry.GetType() {
 		case Type_InlineFile, Type_ExternalFile:
 			parts := strings.Split(name, "/")
@@ -48,7 +49,7 @@ func ReadGitAttributes(ctx context.Context, manifest *Manifest) gitattributes.Ma
 		isRoot := len(parts) == 1
 		newRules, err := gitattributes.ReadAttributes(bytes.NewReader(data), dirs, isRoot)
 		if err != nil {
-			AddProblem(manifest, strings.Join(parts, "/"), "parsing .gitattributes: %v", err)
+			manifest.AddFileProblem(strings.Join(parts, "/"), "parsing .gitattributes: %v", err)
 			continue
 		}
 		rules = append(rules, newRules...)
