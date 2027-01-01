@@ -13,6 +13,7 @@ import (
 	"strings"
 	"time"
 
+	"codeberg.org/git-pages/git-pages/src/logc"
 	"codeberg.org/git-pages/git-pages/src/names"
 	sys "codeberg.org/git-pages/git-pages/src/sys"
 	"github.com/c2h5oh/datasize"

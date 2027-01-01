@@ -12,6 +12,7 @@ import (
 	"sync"
 	"time"
 
+	"codeberg.org/git-pages/git-pages/src/logc"
 	"codeberg.org/git-pages/git-pages/src/names"
 	"github.com/c2h5oh/datasize"
 	"github.com/maypok86/otter/v2"

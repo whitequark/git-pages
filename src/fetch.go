@@ -11,6 +11,7 @@ import (
 	"slices"
 	"strings"
 
+	"codeberg.org/git-pages/git-pages/src/logc"
 	"github.com/c2h5oh/datasize"
 	"github.com/go-git/go-billy/v6/osfs"
 	"github.com/go-git/go-git/v6"

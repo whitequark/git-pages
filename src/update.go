@@ -7,6 +7,7 @@ import (
 	"io"
 	"time"
 
+	"codeberg.org/git-pages/git-pages/src/logc"
 	"codeberg.org/git-pages/git-pages/src/names"
 	"google.golang.org/protobuf/proto"
 	"google.golang.org/protobuf/types/known/timestamppb"

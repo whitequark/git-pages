@@ -8,6 +8,7 @@ import (
 	"net/http"
 	"time"
 
+	"codeberg.org/git-pages/git-pages/src/logc"
 	"codeberg.org/git-pages/git-pages/src/names"
 	"google.golang.org/protobuf/proto"
 	timestamppb "google.golang.org/protobuf/types/known/timestamppb"

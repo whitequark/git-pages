@@ -12,6 +12,7 @@ import (
 	"sync"
 	"time"
 
+	"codeberg.org/git-pages/git-pages/src/logc"
 	"codeberg.org/git-pages/git-pages/src/names"
 	"github.com/bits-and-blooms/bloom/v3"
 	exponential "github.com/jpillora/backoff"

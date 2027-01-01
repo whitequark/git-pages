@@ -9,6 +9,7 @@ import (
 	"net"
 	"time"
 
+	"codeberg.org/git-pages/git-pages/src/logc"
 	"codeberg.org/git-pages/git-pages/src/names"
 	"golang.org/x/crypto/acme"
 	"golang.org/x/crypto/acme/autocert"

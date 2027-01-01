@@ -43,6 +43,20 @@ var (
 
 var syslogHandler syslog.Handler
 
+type contextualHandler struct {
+	slog.Handler
+}
+
+func (h contextualHandler) Handle(ctx context.Context, record slog.Record) error {
+	if requestId := GetRequestId(ctx); requestId != "" {
+		record.Add(slog.String("req", requestId))
+	}
+	if principal := GetPrincipal(ctx); principal != nil {
+		record.Add(slog.String("who", DescribePrincipal(principal)))
+	}
+	return h.Handler.Handle(ctx, record)
+}
+
 func InitObservability() {
 	debug.SetPanicOnFault(true)
 
@@ -74,7 +88,7 @@ func InitObservability() {
 		logHandlers = append(logHandlers, syslogHandler)
 	}
 
-	slog.SetDefault(slog.New(slogmulti.Fanout(logHandlers...)))
+	slog.SetDefault(slog.New(contextualHandler{slogmulti.Fanout(logHandlers...)}))
 }
 
 func FiniObservability() {
