@@ -239,13 +239,13 @@ func readGitBlob(
 		// okay
 	default:
 		panic(fmt.Errorf("readGitBlob encountered invalid entry: %v, %v",
-			entry.GetType(), entry.GetTransform()))
+			entry.GetType(), entry.GetEncoding()))
 	}
 
 	entry.Data = data
-	entry.Transform = Transform_Identity.Enum()
 	entry.OriginalSize = new(uint64(blob.Size))
-	entry.TransformedSize = new(uint64(blob.Size))
+	entry.Encoding = Encoding_Identity.Enum()
+	entry.EncodedSize = new(uint64(blob.Size))
 
 	return nil
 }

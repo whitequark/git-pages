@@ -4,7 +4,7 @@ import "codeberg.org/git-pages/git-pages/src/schema"
 
 type Type = schema.Type
 
-type Transform = schema.Transform
+type Encoding = schema.Encoding
 
 type AuditEvent = schema.AuditEvent
 
@@ -43,9 +43,9 @@ const (
 )
 
 const (
-	Transform_Identity = schema.Transform_Identity
+	Encoding_Identity = schema.Encoding_Identity
 
-	Transform_Zstd = schema.Transform_Zstd
+	Encoding_Zstd = schema.Encoding_Zstd
 )
 
 const (

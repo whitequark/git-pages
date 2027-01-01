@@ -425,8 +425,8 @@ func getPage(w http.ResponseWriter, r *http.Request) error {
 	acceptedEncodings := ParseAcceptEncodingHeader(r.Header.Get("Accept-Encoding"))
 	w.Header().Add("Vary", "Accept-Encoding")
 	negotiatedEncoding := true
-	switch entry.GetTransform() {
-	case Transform_Identity:
+	switch entry.GetEncoding() {
+	case Encoding_Identity:
 		offeredEncodings = []string{"identity"}
 		switch acceptedEncodings.Negotiate(offeredEncodings...) {
 		case "identity":
@@ -439,7 +439,7 @@ func getPage(w http.ResponseWriter, r *http.Request) error {
 				With(prometheus.Labels{"transform": "identity", "negotiated": "failure"}).
 				Inc()
 		}
-	case Transform_Zstd:
+	case Encoding_Zstd:
 		offeredEncodings = []string{"zstd", "identity"}
 		if entry.ContentType == nil {
 			// If Content-Type is unset, `http.ServeContent` will try to sniff
@@ -450,20 +450,20 @@ func getPage(w http.ResponseWriter, r *http.Request) error {
 		case "zstd":
 			// Set Content-Length ourselves since `http.ServeContent` only sets
 			// it if Content-Encoding is unset or if it's a range request.
-			w.Header().Set("Content-Length", strconv.FormatUint(entry.GetTransformedSize(), 10))
+			w.Header().Set("Content-Length", strconv.FormatUint(entry.GetEncodedSize(), 10))
 			w.Header().Set("Content-Encoding", "zstd")
 			serveEncodingCount.
 				With(prometheus.Labels{"transform": "zstd", "negotiated": "zstd"}).
 				Inc()
 		case "identity":
-			compressedData, _ := io.ReadAll(reader)
-			decompressedData, err := zstdDecoder.DecodeAll(compressedData, []byte{})
+			encodedData, _ := io.ReadAll(reader)
+			decodedData, err := zstdDecoder.DecodeAll(encodedData, []byte{})
 			if err != nil {
 				w.WriteHeader(http.StatusInternalServerError)
 				fmt.Fprintf(w, "internal server error: %s\n", err)
 				return err
 			}
-			reader = bytes.NewReader(decompressedData)
+			reader = bytes.NewReader(decodedData)
 			serveEncodingCount.
 				With(prometheus.Labels{"transform": "zstd", "negotiated": "identity"}).
 				Inc()

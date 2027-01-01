@@ -137,9 +137,9 @@ func NewManifestEntry(type_ Type, data []byte) *Entry {
 	entry.Type = type_.Enum()
 	if data != nil {
 		entry.Data = data
-		entry.Transform = Transform_Identity.Enum()
 		entry.OriginalSize = new(uint64(len(data)))
-		entry.TransformedSize = new(uint64(len(data)))
+		entry.Encoding = Encoding_Identity.Enum()
+		entry.EncodedSize = new(uint64(len(data)))
 
 		if type_ == Type_InlineFile {
 			// Fill in `git_hash` even for files not originating from git using the SHA256 algorithm;
@@ -234,9 +234,9 @@ func GetEntryContents(ctx context.Context, entry *Entry) (data []byte, err error
 		return nil, ErrNotRegularFile
 	}
 
-	switch entry.GetTransform() {
-	case Transform_Identity:
-	case Transform_Zstd:
+	switch entry.GetEncoding() {
+	case Encoding_Identity:
+	case Encoding_Zstd:
 		data, err = zstdDecoder.DecodeAll(data, []byte{})
 		if err != nil {
 			return nil, err
@@ -318,7 +318,7 @@ func DetectContentType(manifest *Manifest) {
 	for path, entry := range manifest.Contents {
 		if entry.GetType() == Type_Directory || entry.GetType() == Type_Symlink {
 			// no Content-Type
-		} else if entry.GetType() == Type_InlineFile && entry.GetTransform() == Transform_Identity {
+		} else if entry.GetType() == Type_InlineFile && entry.GetEncoding() == Encoding_Identity {
 			contentType := mime.TypeByExtension(filepath.Ext(path))
 			if contentType == "" {
 				contentType = http.DetectContentType(entry.Data[:min(512, len(entry.Data))])
@@ -326,7 +326,7 @@ func DetectContentType(manifest *Manifest) {
 			entry.ContentType = new(contentType)
 		} else if entry.GetContentType() == "" {
 			panic(fmt.Errorf("DetectContentType encountered invalid entry: %v, %v",
-				entry.GetType(), entry.GetTransform()))
+				entry.GetType(), entry.GetEncoding()))
 		}
 	}
 }
@@ -341,33 +341,33 @@ func CompressFiles(ctx context.Context, manifest *Manifest) {
 	defer span.Finish()
 
 	var originalSize uint64
-	var compressedSize uint64
+	var encodedSize uint64
 	for _, entry := range manifest.Contents {
-		if entry.GetType() == Type_InlineFile && entry.GetTransform() == Transform_Identity {
+		if entry.GetType() == Type_InlineFile && entry.GetEncoding() == Encoding_Identity {
 			mediaType := getMediaType(entry.GetContentType())
 			if strings.HasPrefix(mediaType, "video/") || strings.HasPrefix(mediaType, "audio/") {
 				continue
 			}
-			compressedData := zstdEncoder.EncodeAll(entry.GetData(),
+			encodedData := zstdEncoder.EncodeAll(entry.GetData(),
 				make([]byte, 0, entry.GetOriginalSize()))
-			if uint64(len(compressedData)) < entry.GetOriginalSize() {
-				entry.Data = compressedData
-				entry.Transform = Transform_Zstd.Enum()
-				entry.TransformedSize = new(uint64(len(entry.Data)))
+			if uint64(len(encodedData)) < entry.GetOriginalSize() {
+				entry.Data = encodedData
+				entry.Encoding = Encoding_Zstd.Enum()
+				entry.EncodedSize = new(uint64(len(entry.Data)))
 			}
 		}
 		originalSize += entry.GetOriginalSize()
-		compressedSize += entry.GetTransformedSize()
+		encodedSize += entry.GetEncodedSize()
 	}
 	manifest.OriginalSize = new(originalSize)
-	manifest.CompressedSize = new(compressedSize)
+	manifest.EncodedSize = new(encodedSize)
 
 	if originalSize != 0 {
-		spaceSaving := (float64(originalSize) - float64(compressedSize)) / float64(originalSize)
+		spaceSaving := (float64(originalSize) - float64(encodedSize)) / float64(originalSize)
 		logc.Printf(ctx, "compress: saved %.2f percent (%s to %s)",
 			spaceSaving*100.0,
 			datasize.ByteSize(originalSize).HR(),
-			datasize.ByteSize(compressedSize).HR(),
+			datasize.ByteSize(encodedSize).HR(),
 		)
 		siteCompressionSpaceSaving.
 			Observe(spaceSaving)
@@ -428,16 +428,16 @@ func StoreManifest(
 	extManifest.Contents = make(map[string]*Entry)
 	for name, entry := range manifest.Contents {
 		cannotBeInlined := entry.GetType() == Type_InlineFile &&
-			entry.GetTransformedSize() > uint64(config.Limits.MaxInlineFileSize.Bytes())
+			entry.GetEncodedSize() > uint64(config.Limits.MaxInlineFileSize.Bytes())
 		if cannotBeInlined {
 			extManifest.Contents[name] = &Entry{
-				Type:            Type_ExternalFile.Enum(),
-				OriginalSize:    entry.OriginalSize,
-				TransformedSize: entry.TransformedSize,
-				Data:            []byte(names.HashBlobData(entry.Data).String()),
-				Transform:       entry.Transform,
-				ContentType:     entry.ContentType,
-				GitHash:         entry.GitHash,
+				Type:         Type_ExternalFile.Enum(),
+				OriginalSize: entry.OriginalSize,
+				EncodedSize:  entry.EncodedSize,
+				Data:         []byte(names.HashBlobData(entry.Data).String()),
+				Encoding:     entry.Encoding,
+				ContentType:  entry.ContentType,
+				GitHash:      entry.GitHash,
 			}
 		} else {
 			extManifest.Contents[name] = entry
@@ -450,7 +450,7 @@ func StoreManifest(
 	for _, entry := range extManifest.Contents {
 		totalSize += entry.GetOriginalSize()
 		if entry.GetType() == Type_ExternalFile {
-			blobSizes[string(entry.Data)] = entry.GetTransformedSize()
+			blobSizes[string(entry.Data)] = entry.GetEncodedSize()
 		}
 	}
 	if uint64(totalSize) > config.Limits.MaxSiteSize.Bytes() {

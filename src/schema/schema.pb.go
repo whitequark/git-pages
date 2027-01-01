@@ -82,52 +82,52 @@ func (Type) EnumDescriptor() ([]byte, []int) {
 	return file_schema_proto_rawDescGZIP(), []int{0}
 }
 
-// Transformation names should match HTTP `Accept-Encoding:` header.
-type Transform int32
+// Encoding names should match HTTP `Accept-Encoding:` header.
+type Encoding int32
 
 const (
-	// No transformation.
-	Transform_Identity Transform = 0
+	// No encoding.
+	Encoding_Identity Encoding = 0
 	// Zstandard compression.
-	Transform_Zstd Transform = 1
+	Encoding_Zstd Encoding = 1
 )
 
-// Enum value maps for Transform.
+// Enum value maps for Encoding.
 var (
-	Transform_name = map[int32]string{
+	Encoding_name = map[int32]string{
 		0: "Identity",
 		1: "Zstd",
 	}
-	Transform_value = map[string]int32{
+	Encoding_value = map[string]int32{
 		"Identity": 0,
 		"Zstd":     1,
 	}
 )
 
-func (x Transform) Enum() *Transform {
-	p := new(Transform)
+func (x Encoding) Enum() *Encoding {
+	p := new(Encoding)
 	*p = x
 	return p
 }
 
-func (x Transform) String() string {
+func (x Encoding) String() string {
 	return protoimpl.X.EnumStringOf(x.Descriptor(), protoreflect.EnumNumber(x))
 }
 
-func (Transform) Descriptor() protoreflect.EnumDescriptor {
+func (Encoding) Descriptor() protoreflect.EnumDescriptor {
 	return file_schema_proto_enumTypes[1].Descriptor()
 }
 
-func (Transform) Type() protoreflect.EnumType {
+func (Encoding) Type() protoreflect.EnumType {
 	return &file_schema_proto_enumTypes[1]
 }
 
-func (x Transform) Number() protoreflect.EnumNumber {
+func (x Encoding) Number() protoreflect.EnumNumber {
 	return protoreflect.EnumNumber(x)
 }
 
-// Deprecated: Use Transform.Descriptor instead.
-func (Transform) EnumDescriptor() ([]byte, []int) {
+// Deprecated: Use Encoding.Descriptor instead.
+func (Encoding) EnumDescriptor() ([]byte, []int) {
 	return file_schema_proto_rawDescGZIP(), []int{1}
 }
 
@@ -203,15 +203,15 @@ type Entry struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	Type  *Type                  `protobuf:"varint,1,opt,name=type,enum=Type" json:"type,omitempty"`
 	// Only present for `type == InlineFile` and `type == ExternalFile`.
-	// For transformed entries, refers to the pre-transformation (decompressed) size; otherwise
-	// equal to `compressed_size`.
+	// For encoded entries, refers to the pre-encoding (decompressed) size; otherwise
+	// equal to `encoded_size`.
 	OriginalSize *uint64 `protobuf:"varint,7,opt,name=original_size,json=originalSize" json:"original_size,omitempty"`
-	// Only present for `type == InlineFile` and `type == ExternalFile` that have been transformed.
-	Transform *Transform `protobuf:"varint,4,opt,name=transform,enum=Transform" json:"transform,omitempty"`
+	// Only present for `type == InlineFile` and `type == ExternalFile` that have been encoded.
+	Encoding *Encoding `protobuf:"varint,4,opt,name=encoding,enum=Encoding" json:"encoding,omitempty"`
 	// Only present for `type == InlineFile` and `type == ExternalFile`.
-	// For transformed entries, refers to the post-transformation (compressed) size; otherwise
+	// For encoded entries, refers to the post-encoding (compressed) size; otherwise
 	// equal to `original_size`.
-	TransformedSize *uint64 `protobuf:"varint,2,opt,name=transformed_size,json=transformedSize" json:"transformed_size,omitempty"`
+	EncodedSize *uint64 `protobuf:"varint,2,opt,name=encoded_size,json=encodedSize" json:"encoded_size,omitempty"`
 	// Meaning depends on `type`:
 	//   - If `type == InlineFile`, contains file data.
 	//   - If `type == ExternalFile`, contains blob name (an otherwise unspecified
@@ -277,16 +277,16 @@ func (x *Entry) GetOriginalSize() uint64 {
 	return 0
 }
 
-func (x *Entry) GetTransform() Transform {
-	if x != nil && x.Transform != nil {
-		return *x.Transform
+func (x *Entry) GetEncoding() Encoding {
+	if x != nil && x.Encoding != nil {
+		return *x.Encoding
 	}
-	return Transform_Identity
+	return Encoding_Identity
 }
 
-func (x *Entry) GetTransformedSize() uint64 {
-	if x != nil && x.TransformedSize != nil {
-		return *x.TransformedSize
+func (x *Entry) GetEncodedSize() uint64 {
+	if x != nil && x.EncodedSize != nil {
+		return *x.EncodedSize
 	}
 	return 0
 }
@@ -657,10 +657,10 @@ type Manifest struct {
 	// Uploader-controlled metadata.
 	Comment *string `protobuf:"bytes,14,opt,name=comment" json:"comment,omitempty"`
 	// Site contents.
-	Contents       map[string]*Entry `protobuf:"bytes,4,rep,name=contents" json:"contents,omitempty" protobuf_key:"bytes,1,opt,name=key" protobuf_val:"bytes,2,opt,name=value"`
-	OriginalSize   *uint64           `protobuf:"varint,10,opt,name=original_size,json=originalSize" json:"original_size,omitempty"`      // sum of each `entry.original_size`
-	CompressedSize *uint64           `protobuf:"varint,5,opt,name=compressed_size,json=compressedSize" json:"compressed_size,omitempty"` // sum of each `entry.compressed_size`
-	StoredSize     *uint64           `protobuf:"varint,8,opt,name=stored_size,json=storedSize" json:"stored_size,omitempty"`             // sum of deduplicated `entry.compressed_size` for external files only
+	Contents     map[string]*Entry `protobuf:"bytes,4,rep,name=contents" json:"contents,omitempty" protobuf_key:"bytes,1,opt,name=key" protobuf_val:"bytes,2,opt,name=value"`
+	OriginalSize *uint64           `protobuf:"varint,10,opt,name=original_size,json=originalSize" json:"original_size,omitempty"` // sum of each `entry.original_size`
+	EncodedSize  *uint64           `protobuf:"varint,5,opt,name=encoded_size,json=encodedSize" json:"encoded_size,omitempty"`     // sum of each `entry.encoded_size`
+	StoredSize   *uint64           `protobuf:"varint,8,opt,name=stored_size,json=storedSize" json:"stored_size,omitempty"`        // sum of deduplicated `entry.encoded_size` for external files only
 	// Netlify-style `_redirects` and `_headers` rules.
 	Redirects []*RedirectRule  `protobuf:"bytes,6,rep,name=redirects" json:"redirects,omitempty"`
 	Headers   []*HeaderRule    `protobuf:"bytes,9,rep,name=headers" json:"headers,omitempty"`
@@ -747,9 +747,9 @@ func (x *Manifest) GetOriginalSize() uint64 {
 	return 0
 }
 
-func (x *Manifest) GetCompressedSize() uint64 {
-	if x != nil && x.CompressedSize != nil {
-		return *x.CompressedSize
+func (x *Manifest) GetEncodedSize() uint64 {
+	if x != nil && x.EncodedSize != nil {
+		return *x.EncodedSize
 	}
 	return 0
 }
@@ -1038,13 +1038,12 @@ var File_schema_proto protoreflect.FileDescriptor
 
 const file_schema_proto_rawDesc = "" +
 	"\n" +
-	"\fschema.proto\x1a\x1fgoogle/protobuf/timestamp.proto\"\xee\x01\n" +
+	"\fschema.proto\x1a\x1fgoogle/protobuf/timestamp.proto\"\xe3\x01\n" +
 	"\x05Entry\x12\x19\n" +
 	"\x04type\x18\x01 \x01(\x0e2\x05.TypeR\x04type\x12#\n" +
-	"\roriginal_size\x18\a \x01(\x04R\foriginalSize\x12(\n" +
-	"\ttransform\x18\x04 \x01(\x0e2\n" +
-	".TransformR\ttransform\x12)\n" +
-	"\x10transformed_size\x18\x02 \x01(\x04R\x0ftransformedSize\x12\x12\n" +
+	"\roriginal_size\x18\a \x01(\x04R\foriginalSize\x12%\n" +
+	"\bencoding\x18\x04 \x01(\x0e2\t.EncodingR\bencoding\x12!\n" +
+	"\fencoded_size\x18\x02 \x01(\x04R\vencodedSize\x12\x12\n" +
 	"\x04data\x18\x03 \x01(\fR\x04data\x12!\n" +
 	"\fcontent_type\x18\x05 \x01(\tR\vcontentType\x12\x19\n" +
 	"\bgit_hash\x18\x06 \x01(\tR\agitHash\"`\n" +
@@ -1069,7 +1068,7 @@ const file_schema_proto_rawDesc = "" +
 	"\vcredentials\x18\x02 \x03(\v2\x10.BasicCredentialR\vcredentials\"9\n" +
 	"\aProblem\x12\x18\n" +
 	"\acontext\x18\x01 \x01(\tR\acontext\x12\x14\n" +
-	"\x05cause\x18\x02 \x01(\tR\x05cause\"\xda\x04\n" +
+	"\x05cause\x18\x02 \x01(\tR\x05cause\"\xd4\x04\n" +
 	"\bManifest\x12\x19\n" +
 	"\brepo_url\x18\x01 \x01(\tR\arepoUrl\x12\x16\n" +
 	"\x06branch\x18\x02 \x01(\tR\x06branch\x12\x16\n" +
@@ -1077,8 +1076,8 @@ const file_schema_proto_rawDesc = "" +
 	"\acomment\x18\x0e \x01(\tR\acomment\x123\n" +
 	"\bcontents\x18\x04 \x03(\v2\x17.Manifest.ContentsEntryR\bcontents\x12#\n" +
 	"\roriginal_size\x18\n" +
-	" \x01(\x04R\foriginalSize\x12'\n" +
-	"\x0fcompressed_size\x18\x05 \x01(\x04R\x0ecompressedSize\x12\x1f\n" +
+	" \x01(\x04R\foriginalSize\x12!\n" +
+	"\fencoded_size\x18\x05 \x01(\x04R\vencodedSize\x12\x1f\n" +
 	"\vstored_size\x18\b \x01(\x04R\n" +
 	"storedSize\x12+\n" +
 	"\tredirects\x18\x06 \x03(\v2\r.RedirectRuleR\tredirects\x12%\n" +
@@ -1121,8 +1120,8 @@ const file_schema_proto_rawDesc = "" +
 	"\n" +
 	"InlineFile\x10\x02\x12\x10\n" +
 	"\fExternalFile\x10\x03\x12\v\n" +
-	"\aSymlink\x10\x04*#\n" +
-	"\tTransform\x12\f\n" +
+	"\aSymlink\x10\x04*\"\n" +
+	"\bEncoding\x12\f\n" +
 	"\bIdentity\x10\x00\x12\b\n" +
 	"\x04Zstd\x10\x01*\x94\x01\n" +
 	"\n" +
@@ -1151,7 +1150,7 @@ var file_schema_proto_enumTypes = make([]protoimpl.EnumInfo, 3)
 var file_schema_proto_msgTypes = make([]protoimpl.MessageInfo, 12)
 var file_schema_proto_goTypes = []any{
 	(Type)(0),                     // 0: Type
-	(Transform)(0),                // 1: Transform
+	(Encoding)(0),                 // 1: Encoding
 	(AuditEvent)(0),               // 2: AuditEvent
 	(*Entry)(nil),                 // 3: Entry
 	(*RedirectRule)(nil),          // 4: RedirectRule
@@ -1169,7 +1168,7 @@ var file_schema_proto_goTypes = []any{
 }
 var file_schema_proto_depIdxs = []int32{
 	0,  // 0: Entry.type:type_name -> Type
-	1,  // 1: Entry.transform:type_name -> Transform
+	1,  // 1: Entry.encoding:type_name -> Encoding
 	5,  // 2: HeaderRule.header_map:type_name -> Header
 	7,  // 3: BasicAuthRule.credentials:type_name -> BasicCredential
 	14, // 4: Manifest.contents:type_name -> Manifest.ContentsEntry

@@ -21,10 +21,10 @@ func CollectTar(
 ) {
 	archive := tar.NewWriter(writer)
 
-	appendFile := func(header *tar.Header, data []byte, transform Transform) (err error) {
+	appendFile := func(header *tar.Header, data []byte, transform Encoding) (err error) {
 		switch transform {
-		case Transform_Identity:
-		case Transform_Zstd:
+		case Encoding_Identity:
+		case Encoding_Zstd:
 			data, err = zstdDecoder.DecodeAll(data, []byte{})
 			if err != nil {
 				return fmt.Errorf("zstd: %s: %w", header.Name, err)
@@ -57,13 +57,13 @@ func CollectTar(
 			header.Typeflag = tar.TypeDir
 			header.Mode = 0755
 			header.ModTime = metadata.LastModified
-			err = appendFile(&header, nil, Transform_Identity)
+			err = appendFile(&header, nil, Encoding_Identity)
 
 		case Type_InlineFile:
 			header.Typeflag = tar.TypeReg
 			header.Mode = 0644
 			header.ModTime = metadata.LastModified
-			err = appendFile(&header, entry.GetData(), entry.GetTransform())
+			err = appendFile(&header, entry.GetData(), entry.GetEncoding())
 
 		case Type_ExternalFile:
 			var blobName names.Blob
@@ -88,7 +88,7 @@ func CollectTar(
 			header.Typeflag = tar.TypeReg
 			header.Mode = 0644
 			header.ModTime = blobMetadata.LastModified
-			err = appendFile(&header, blobData, entry.GetTransform())
+			err = appendFile(&header, blobData, entry.GetEncoding())
 
 		case Type_Symlink:
 			header.Typeflag = tar.TypeSymlink
@@ -102,7 +102,7 @@ func CollectTar(
 
 		default:
 			panic(fmt.Errorf("CollectTar encountered invalid entry: %v, %v",
-				entry.GetType(), entry.GetTransform()))
+				entry.GetType(), entry.GetEncoding()))
 		}
 		if err != nil {
 			return err
@@ -115,7 +115,7 @@ func CollectTar(
 			Typeflag: tar.TypeReg,
 			Mode:     0644,
 			ModTime:  metadata.LastModified,
-		}, []byte(redirects), Transform_Identity)
+		}, []byte(redirects), Encoding_Identity)
 		if err != nil {
 			return err
 		}
@@ -127,7 +127,7 @@ func CollectTar(
 			Typeflag: tar.TypeReg,
 			Mode:     0644,
 			ModTime:  metadata.LastModified,
-		}, []byte(headers), Transform_Identity)
+		}, []byte(headers), Encoding_Identity)
 		if err != nil {
 			return err
 		}

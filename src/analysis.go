@@ -68,7 +68,7 @@ func AnalyzeStorage(ctx context.Context) ([]*StorageSize, error) {
 		totalStats.siteManifests += uint64(metadata.Size)
 		for _, entry := range manifest.GetContents() {
 			if entry.GetType() == Type_ExternalFile {
-				blobName, blobSize := string(entry.Data), entry.GetTransformedSize()
+				blobName, blobSize := string(entry.Data), entry.GetEncodedSize()
 				stats.siteBlobs[blobName] = blobSize
 				totalStats.siteBlobs[blobName] = blobSize
 			}
@@ -91,11 +91,11 @@ func AnalyzeStorage(ctx context.Context) ([]*StorageSize, error) {
 		}
 		for _, entry := range record.Manifest.GetContents() {
 			if entry.GetType() == Type_ExternalFile {
-				blobName, blobSize := string(entry.Data), entry.GetTransformedSize()
+				blobName, blobSize := string(entry.Data), entry.GetEncodedSize()
 				if _, found := stats.siteBlobs[blobName]; found {
 					continue // already accounted for
 				}
-				stats.auditBlobs[blobName] = entry.GetTransformedSize()
+				stats.auditBlobs[blobName] = entry.GetEncodedSize()
 				totalStats.auditBlobs[blobName] = blobSize
 			}
 		}

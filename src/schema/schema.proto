@@ -17,9 +17,9 @@ enum Type {
 	Symlink = 4;
 }
 
-// Transformation names should match HTTP `Accept-Encoding:` header.
-enum Transform {
-	// No transformation.
+// Encoding names should match HTTP `Accept-Encoding:` header.
+enum Encoding {
+	// No encoding.
 	Identity = 0;
 	// Zstandard compression.
 	Zstd = 1;
@@ -28,15 +28,15 @@ enum Transform {
 message Entry {
 	Type type = 1;
 	// Only present for `type == InlineFile` and `type == ExternalFile`.
-	// For transformed entries, refers to the pre-transformation (decompressed) size; otherwise
-	// equal to `compressed_size`.
+	// For encoded entries, refers to the pre-encoding (decompressed) size; otherwise
+	// equal to `encoded_size`.
 	uint64 original_size = 7;
-	// Only present for `type == InlineFile` and `type == ExternalFile` that have been transformed.
-	Transform transform = 4;
+	// Only present for `type == InlineFile` and `type == ExternalFile` that have been encoded.
+	Encoding encoding = 4;
 	// Only present for `type == InlineFile` and `type == ExternalFile`.
-	// For transformed entries, refers to the post-transformation (compressed) size; otherwise
+	// For encoded entries, refers to the post-encoding (compressed) size; otherwise
 	// equal to `original_size`.
-	uint64 transformed_size = 2;
+	uint64 encoded_size = 2;
 	// Meaning depends on `type`:
 	//  * If `type == InlineFile`, contains file data.
 	//  * If `type == ExternalFile`, contains blob name (an otherwise unspecified
@@ -107,8 +107,8 @@ message Manifest {
 	// Site contents.
 	map<string, Entry> contents = 4;
 	uint64 original_size = 10; // sum of each `entry.original_size`
-	uint64 compressed_size = 5; // sum of each `entry.compressed_size`
-	uint64 stored_size = 8; // sum of deduplicated `entry.compressed_size` for external files only
+	uint64 encoded_size = 5; // sum of each `entry.encoded_size`
+	uint64 stored_size = 8; // sum of deduplicated `entry.encoded_size` for external files only
 
 	// Netlify-style `_redirects` and `_headers` rules.
 	repeated RedirectRule redirects = 6;
